@@ -180,6 +180,8 @@ textarea::placeholder { color: #657068; }
 }
 .experiment-row dt { font-weight: 660; }
 .experiment-row dd { overflow-wrap: anywhere; }
+.experiment-row dd.multiline { white-space: pre-wrap; }
+.capture-length { text-align: right; }
 .disclosure { margin-top: 15px; }
 summary { width: max-content; max-width: 100%; }
 .disclosure > summary { color: var(--accent); font-weight: 630; font-size: .87rem; }

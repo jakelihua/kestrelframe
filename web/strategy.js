@@ -31,37 +31,68 @@ export function strategySections(content) {
 }
 
 export function experimentSummary(content) {
-  const experiment = strategySections(content).find(({ id }) => id === 'experiment');
+  const sections = strategySections(content);
+  const experiment = sections.find(({ id }) => id === 'experiment');
   if (!experiment) return null;
 
   const labels = {
     title: /^(?:(?:本周|核心)?实验(?:目标|问题|假设)?|只验一件事|只验证一件事|唯一假设|要验证的假设|证伪的假设|要证伪的核心假设)$/,
     budget: /^(?:时间与成本|时间预算|工时预算|工时|总工时|总时间|(?:最大)?可承受(?:投入|损失)?|预算|上限|时间)(?:\s*[（(][^)）]*[)）])?$/,
-    action: /^(?:先做什么|下一步|第一步|第一件事|立即触发(?:的动作)?|触发点(?:与动作)?|动作|交付物|实验单)(?:\s*[（(][^)）]*[)）])?$/,
+    action: /^(?:先做什么|下一步|第一步|第一件事|立即触发(?:的动作)?|触发点(?:与动作)?)(?:\s*[（(][^)）]*[)）])?$/,
+    deliverable: /^(?:动作|交付物|实验单)(?:\s*[（(][^)）]*[)）])?$/,
     signal: /^(?:观察什么|观察信号|行为信号|成功信号|指标|验证指标)(?:\s*[（(][^)）]*[)）])?$/,
     channel: /^(?:渠道|验证渠道|触达方式)$/,
-    condition: /^(?:继续|进入下一阶段|继续条件)$/,
+    condition: /^(?:继续|进入下一阶段|继续条件)(?:\s*[（(][^)）]*[)）])?$/,
+    stop: /^(?:停止|止损|停止或调整|停止\/调整|停止条件)(?:\s*[（(][^)）]*[)）])?$/,
+    reason: /^(?:为什么调整|调整依据|本次改动依据|相较上一版|对上一版的说明)$/,
   };
   const result = { text: experiment.text };
-  let awaiting;
-  let explicitAction = false;
+  let field;
+  let deliverable;
+  const lines = [];
+  function finishField() {
+    const value = lines.join('\n').trim();
+    if (value && field === 'deliverable') deliverable ||= value;
+    else if (value && field && !result[field]) result[field] = value;
+    lines.length = 0;
+  }
   for (const line of proseLines(experiment.text)) {
-    const listItem = /^\s*(?:[-*+]\s+|\d+[.)、]\s*)/.test(line);
-    const clean = line.trim().replace(/^(?:[-*+]\s+|\d+[.)、]\s*)/, '').replace(/\*\*/g, '').trim();
+    const clean = line.trim().replace(/^#{3,6}\s+|^[-*+]\s+|^\d+[.)、]\s*/, '').replace(/\*\*/g, '').trim();
     if (!clean) continue;
     const pair = /^([^：:]{1,31})[：:]\s*(.*)$/.exec(clean);
-    if (pair) {
-      const key = Object.keys(labels).find((name) => labels[name].test(pair[1].trim()));
-      if (key === 'action' && /^(?:第一步|下一步|先做什么)/.test(pair[1]) && pair[2] && !explicitAction) {
-        result.action = pair[2];
-        explicitAction = true;
-      }
-      awaiting = key && !result[key] && !pair[2] ? key : undefined;
-      if (key && pair[2] && !result[key]) result[key] = pair[2];
+    const key = Object.keys(labels).find((name) => labels[name].test(pair?.[1].trim() || clean));
+    if (key) {
+      finishField();
+      field = key;
+      if (pair?.[2]) lines.push(pair[2]);
       continue;
     }
-    if (awaiting && listItem) result[awaiting] = clean;
-    awaiting = undefined;
+    const nested = /^\s*(?:[-*+]\s+|\d+[.)、]\s*)/.test(line);
+    // An unknown peer field ends the summary, but colons inside instructions or lists are content.
+    const labeledBullet = /^\s*[-*+]\s+\*\*(?:[^*]{1,31}[：:]\*\*|[^*]{1,31}\*\*\s*[：:])/.test(line);
+    if ((labeledBullet || (!nested && (pair || /^#{3,6}\s/.test(line)))) && lines.length) {
+      finishField();
+      field = undefined;
+      continue;
+    }
+    if (field && (!lines.length || (nested && field !== 'title' && field !== 'budget'))) {
+      lines.push(line.trim().replace(/\*\*/g, ''));
+    }
+  }
+  finishField();
+  if (!result.action && deliverable) result.action = deliverable;
+  if (!result.reason) {
+    const review = sections.find(({ id }) => id === 'review');
+    for (const line of proseLines(review?.text || '')) {
+      const pair = /^\s*(?:[-*+]\s+)?([^：:]{1,31})[：:]\s*(.+)$/.exec(line.replace(/\*\*/g, ''));
+      if (pair && labels.reason.test(pair[1].trim())) {
+        result.reason = pair[2];
+        break;
+      }
+    }
+  }
+  if (Object.hasOwn(result, 'action') && !result.action.includes('\n')) {
+    result.action = result.action.replace(/^(?:[-*+]\s+|\d+[.)、]\s*)/, '');
   }
   return result;
 }

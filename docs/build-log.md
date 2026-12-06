@@ -63,6 +63,14 @@ Use case: illustration-story. Create a premium square landscape illustration ass
 
 用虚构样例核对了两种记录落在同一天、翻看早一周、保存后当天从零变成一条，以及从图跳回新增档案。
 
+## v0.8.1 · 修复首次体验和复盘卡点
+
+跨行业试用发现，多轮探索只预填最后一条消息，时间预算和保密条件容易漏存。现在「存为一条经历」把本轮尚未存档的用户发言带入可编辑草稿，保存后可以直接前往实验页面。超长草稿保留完整内容，提示删减后再保存。
+
+技师样例的新版用「第一步」加编号列表，列表里的引号和冒号使旧界面丢掉了整个动作。新版能显示这些分行内容。首案和更新都有各自的审批标题，摘要展示目标、行动、预算、观察信号与继续或停止条件；已有复盘时，同时展示原始结果和调整理由（草案中有写明时）。规划提示要求区分确认收到、实际试用、询价和付款，避免根据沉默扩大触达。
+
+用原来的技师规划复查了首屏。另起空白工作区，用 DeepSeek V4 Pro 走完两轮对话、保存经历、采纳首案、记录一条仅确认收到的虚构结果、采纳新版并回到记录图核对。该次的新方案只跟进一位已回复的人，继续检查是否实际用过。
+
 ## English summary
 
 KestrelFrame began as a local agent harness with durable sessions, tool adapters, read-only delegation, and reviewed file edits. A desktop prototype made it possible to test the whole workflow with a real model. The project then centered on side hustles: record experiences, form evidence-backed strength hypotheses, run one small experiment, and bring the result back into the journal.

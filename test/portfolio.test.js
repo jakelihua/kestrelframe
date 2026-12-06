@@ -56,6 +56,36 @@ test('副业路线只展示原稿支持的阶段、优先动作和记录编号',
     { action: '面谈', outcome: '确认了一个问题' });
 });
 
+test('行动卡保留有引号和冒号的多行第一步，以及继续和停止条件', () => {
+  const content = [
+    '## 7 天验证',
+    '实验目标：确认是否有人照着卡片操作。',
+    '- **交付物**：一张步骤卡。',
+    '第一步：',
+    '1. 加一句「花你 2 分钟：做到第几步就回我第几步」。',
+    '2. 私发给原试用者，不索取客户资料。',
+    '时间预算：分多次 10 分钟完成。',
+    '观察信号：',
+    '- 是否明确说已照做。',
+    '- 是否指出一个具体卡点。',
+    '继续：至少一人明确说照做。',
+    '停止（证据不足时）：仍只有客套回复，就先暂停。',
+    '## 30 天路线',
+    '第 1 周：不扩量。',
+    '## 下一次复盘',
+    '- **为什么调整**：只有礼貌回复，没有人确认使用。',
+  ].join('\n');
+  const summary = experimentSummary(content);
+  assert.equal(summary.action, [
+    '1. 加一句「花你 2 分钟：做到第几步就回我第几步」。',
+    '2. 私发给原试用者，不索取客户资料。',
+  ].join('\n'));
+  assert.equal(summary.signal, '- 是否明确说已照做。\n- 是否指出一个具体卡点。');
+  assert.equal(summary.condition, '至少一人明确说照做。');
+  assert.equal(summary.stop, '仍只有客套回复，就先暂停。');
+  assert.equal(summary.reason, '只有礼貌回复，没有人确认使用。');
+});
+
 test('逐行审查展示行号、增删和末尾换行变化', () => {
   assert.deepEqual(reviewDiff('one\nold\nlast\n', 'one\nnew\nlast'), {
     added: 2,
@@ -258,6 +288,8 @@ test('实验结果关联已批准快照，避免重复记录，并作为新证�
   const proposal = await dossier.prompt();
   assert.equal(proposal.strategyRevision, 2);
   assert.match(proposal.prompt, /触达证据不足，不能判定需求不成立/);
+  assert.match(proposal.prompt, /不能断言渠道无效/);
+  assert.match(proposal.prompt, /询价、同意报价和实际付款分开记录/);
   assert.match(proposal.prompt, /一周后零回复/);
 
   await writeFile(file, '<!-- kestrelframe-journal:2 -->\n## 7 天验证\n先验证触达。\n');
