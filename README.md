@@ -4,7 +4,7 @@
 
 [简体中文](README.zh-CN.md) · [Build log](docs/build-log.md#english-summary) · [MIT License](LICENSE)
 
-[**Download for macOS (v0.8.0)**](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.0/KestrelFrame-v0.8.0-macOS-arm64.zip) · [Try the offline HTML demo](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.0/KestrelFrame-Activity-Mock.html) · [Release notes](https://github.com/jakelihua/kestrelframe/releases/tag/v0.8.0)
+[**Download for macOS (v0.8.1)**](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-macOS-arm64.zip) · [Try the offline HTML demo](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-Activity-Mock.html) · [Release notes](https://github.com/jakelihua/kestrelframe/releases/tag/v0.8.1)
 
 ![KestrelFrame side hustle route and interactive activity chart with fictional data](docs/activity-preview.jpg)
 
@@ -46,7 +46,7 @@ flowchart LR
 
 ### macOS desktop
 
-On Apple Silicon with macOS 13 or later, download the ZIP, extract it, and open KestrelFrame. The app requires Node.js 22+. You can open the standalone HTML demo in a browser. It uses fictional data and resets on reload. [Download the macOS ZIP](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.0/KestrelFrame-v0.8.0-macOS-arm64.zip) · [Download the offline demo](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.0/KestrelFrame-Activity-Mock.html)
+On Apple Silicon with macOS 13 or later, download the ZIP, extract it, and open KestrelFrame. The app requires Node.js 22+. You can open the standalone HTML demo in a browser. It uses fictional data and resets on reload. [Download the macOS ZIP](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-macOS-arm64.zip) · [Download the offline demo](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-Activity-Mock.html)
 
 To build from source, also install the macOS Command Line Tools.
 
