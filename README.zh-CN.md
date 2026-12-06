@@ -73,7 +73,7 @@ KestrelFrame 用研究决定该验证什么。产品要验证的问题是，一�
 
 ## 界面设计参考
 
-工作台的布局参考 [Shadcn Admin](https://shadcn-admin.netlify.app/)，规划标签的键盘交互参考 [Radix Tabs](https://www.radix-ui.com/primitives/docs/components/tabs)，档案统计卡参考 [Tremor](https://www.tremor.so/)。策略默认打开本周实验。另一个标签收纳优势、方向、长期路线和完整原稿。
+桌面工作台只有三个主入口：「开始探索」「本周实验」「副业档案」。本周实验用一列排清预算、下一步和要观察的信号。想知道建议从哪来，就展开「看规划依据」，沿编号回看档案。带着新结果回来，可以先对照原计划与建议动作，再决定是否更新。早期工作台设计参考了 [Shadcn Admin](https://shadcn-admin.netlify.app/)。
 
 ## 数据放在哪里
 

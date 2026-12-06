@@ -11,7 +11,26 @@ import { fileURLToPath } from 'node:url';
 import { createHarness } from '../src/index.js';
 import { createSideHustle } from '../src/side-hustle.js';
 import { reviewDiff } from '../web/diff.js';
-import { strategySections } from '../web/strategy.js';
+import { experimentSummary, strategySections } from '../web/strategy.js';
+
+test('本周实验摘要保留获批计划中的目标、预算、动作和观察信号', () => {
+  const experiment = [
+    '- **实验目标**：确认一位读者能否用指南完成配置。',
+    '- **时间预算（上限）**：40 分钟。',
+    '- **下一步**：请一位读者试用。',
+    '- **验证指标**：是否独立完成配置。',
+  ].join('\n');
+  const content = '## 7 天实验\n' + experiment + '\n## 30 天路线\n- **时间预算**：8 小时。';
+  assert.deepEqual(experimentSummary(content), {
+    text: experiment,
+    title: '确认一位读者能否用指南完成配置。',
+    budget: '40 分钟。',
+    action: '请一位读者试用。',
+    signal: '是否独立完成配置。',
+  });
+  assert.equal(experimentSummary('## 旧版规划\n请一位读者试用。'), null);
+  assert.deepEqual(experimentSummary('## 本周实验\n请一位读者试用。'), { text: '请一位读者试用。' });
+});
 
 test('逐行审查展示行号、增删和末尾换行变化', () => {
   assert.deepEqual(reviewDiff('one\nold\nlast\n', 'one\nnew\nlast'), {

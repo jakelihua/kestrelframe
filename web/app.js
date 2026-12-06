@@ -1,5 +1,5 @@
 import { reviewDiff } from './diff.js';
-import { strategySections } from './strategy.js';
+import { experimentSummary, strategySections } from './strategy.js';
 
 const byId = (id) => document.getElementById(id);
 const feed = byId('feed');
@@ -7,7 +7,9 @@ const prompt = byId('prompt');
 const history = byId('sessions');
 const sessionSearch = byId('session-search');
 const portfolio = byId('portfolio');
-const portfolioTools = byId('portfolio-tools');
+const composerDock = byId('composer-dock');
+const inputArea = byId('input-area');
+const journalDialog = byId('journal-dialog');
 const captureDialog = byId('capture-dialog');
 const resultDialog = byId('result-dialog');
 const categories = { idea: '点子', experience: '经验', feedback: '反馈', review: '复盘' };
@@ -33,14 +35,13 @@ let current;
 let sessions = [];
 let busy = false;
 let outgoing = '';
-let page = 'portfolio';
+let page = 'chat';
 let chatMode = 'coach';
 let captureSource;
 let resultSubmission;
 let dossier = { entries: [], strategy: null };
 let note = { type: 'idea', text: '', update: false };
 let modelConnected = false;
-let selectedSection = 'experiment';
 let recordFilter = 'all';
 
 function element(tag, className, text) {
@@ -85,6 +86,7 @@ async function loadPortfolio() {
 async function generateStrategy() {
   page = 'chat';
   setCurrent(undefined);
+  chatMode = 'strategy';
   render();
   setCurrent(await request('/api/side-hustle/plan', {}));
 }
@@ -118,6 +120,7 @@ async function readRun(response) {
 }
 
 function setCurrent(session) {
+  if (current?.id !== session?.id) byId('run-tools').open = false;
   current = session;
   if (current) chatMode = current.mode;
   if (current) localStorage.setItem('last-session', current.id);
@@ -250,7 +253,15 @@ function formatted(text) {
 function message({ role, content, turn }, offerCapture = false) {
   const card = element('article', 'message ' + role);
   const body = role === 'user' ? element('p', 'text', content) : formatted(content);
-  card.append(element('p', 'role', role === 'user' ? '你' : 'KestrelFrame'), body);
+  const name = element('p', 'role');
+  if (role === 'assistant') {
+    const mark = element('span', 'brand-mark message-mark');
+    mark.setAttribute('aria-hidden', 'true');
+    mark.append(element('i'));
+    name.append(mark);
+  }
+  name.append(role === 'user' ? '你' : 'KestrelFrame');
+  card.append(name, body);
   if (offerCapture) {
     const source = { sessionId: current.id, turn };
     const saved = dossier.entries.some((entry) => entry.source?.sessionId === source.sessionId && entry.source.turn === source.turn);
@@ -273,8 +284,9 @@ function coachWelcome() {
   const mark = element('span', 'brand-mark welcome-mark');
   mark.setAttribute('aria-hidden', 'true');
   mark.append(element('i'));
-  section.append(mark, element('h2', '', '最近有哪件事，别人反复找你帮忙？'),
-    element('p', '', '讲最近的一次就好。谁来找你、你做了什么、结果怎么样？'));
+  const title = element('h2', '', '最近有哪件事，');
+  title.append(element('br'), '别人反复找你帮忙？');
+  section.append(mark, title, element('p', '', '讲最近的一次就好。你做了什么，后来发生了什么？'));
   return section;
 }
 
@@ -338,38 +350,56 @@ function changePreview(review) {
 }
 
 function approval(pending) {
-  const card = element('section', 'approval');
-  const header = element('div', 'approval-header');
-  const title = element('div');
-  title.append(element('h3', '', '审批文件变更'), element('p', 'path', pending.path));
-  header.append(title);
-  card.append(header);
-  const review = reviewDiff(pending.before, pending.after);
-  if (review && (review.added || review.removed)) {
-    const counts = element('div', 'counts');
-    counts.append(element('span', 'add', '+' + review.added), element('span', 'remove', '−' + review.removed));
-    header.append(counts);
-    card.append(changePreview(review));
-    const full = element('details', 'full-preview');
-    full.append(element('summary', '', '查看完整内容'), fullPreview(pending));
-    card.append(full);
-  } else {
-    if (review) card.append(element('p', 'muted no-change', '文件没有逐行内容变化。'));
-    card.append(fullPreview(pending));
+  const isStrategy = current.mode === 'strategy';
+  const card = element('section', isStrategy ? 'approval strategy-approval' : 'approval');
+  const title = element('div', 'approval-heading');
+  title.append(element('h2', '', isStrategy ? '审阅新版实验' : '审批文件变更'));
+  if (!isStrategy) title.append(element('p', 'path', pending.path));
+  card.append(title);
+  if (isStrategy) {
+    const revision = Number(/^<!-- kestrelframe-journal:(\d+) -->/.exec(pending.after)?.[1]);
+    const evidence = dossier.entries.findLast((entry) => entry.experiment && entry.id <= revision);
+    if (evidence) {
+      card.append(element('h3', 'section-label', '相关实验结果 · #' + evidence.id),
+        element('p', 'evidence-note', evidence.text));
+    }
+    const before = pending.before && experimentSummary(pending.before);
+    const after = experimentSummary(pending.after);
+    const summary = element('dl', 'review-rows');
+    if (before?.action || before?.title) summary.append(row('原计划', before.action || before.title));
+    if (after?.action || after?.title) summary.append(row('建议改为', after.action || after.title));
+    if (summary.childElementCount) card.append(summary);
   }
+
+  const review = reviewDiff(pending.before, pending.after);
+  const files = element('div', 'approval-files');
+  if (review && (review.added || review.removed)) {
+    files.append(changePreview(review));
+    const full = element('details', 'full-preview');
+    full.append(element('summary', '', '查看完整文件'), fullPreview(pending));
+    files.append(full);
+  } else {
+    if (review) files.append(element('p', 'muted', '文件没有逐行内容变化。'));
+    files.append(fullPreview(pending));
+  }
+  if (isStrategy) {
+    const diff = element('details', 'disclosure');
+    diff.append(element('summary', '', '逐行查看改动'), files);
+    card.append(diff);
+  } else card.append(files);
   if (pending.decision) {
     card.append(button('继续处理已记录的审批', 'primary', retry));
     return card;
   }
   const actions = element('div', 'actions');
-  for (const [decision, label] of [['approve', '批准写入'], ['reject', '拒绝']]) {
+  for (const [decision, label] of [['reject', isStrategy ? '暂不更新' : '拒绝'], ['approve', isStrategy ? '确认更新' : '批准写入']]) {
     actions.append(button(label, decision === 'approve' ? 'primary' : 'secondary', () => perform(async () => {
       const session = await api('/' + current.id + '/decision', { approvalId: pending.id, decision });
       setCurrent(session);
       if (session.mode === 'strategy' && session.status === 'completed'
-        && session.events.some((event) => event.type === 'approval.resolved' && event.id === pending.id && event.ok)) {
+        && session.events.some((event) => event.type === 'approval.resolved' && event.id === pending.id && (event.ok || event.decision === 'reject'))) {
         await loadPortfolio();
-        page = 'portfolio';
+        page = 'experiment';
       }
     })));
   }
@@ -403,16 +433,6 @@ function list(target, items, empty) {
   target.append(ul);
 }
 
-function metric(label, value, note, glyph) {
-  const card = element('div', 'metric');
-  const header = element('div', 'metric-title');
-  const icon = element('span', 'metric-icon', glyph);
-  icon.setAttribute('aria-hidden', 'true');
-  header.append(element('span', '', label), icon);
-  card.append(header, element('strong', 'metric-value', String(value)), element('span', 'metric-note', note));
-  return card;
-}
-
 function openResult(strategy) {
   resultSubmission = { planHash: strategy.hash, requestId: crypto.randomUUID() };
   byId('result-form').reset();
@@ -424,76 +444,32 @@ function openResult(strategy) {
   byId('result-action').focus();
 }
 
-function planTabs(strategy) {
-  const region = element('div', 'planner');
-  const tabs = element('div', 'plan-tabs');
-  tabs.setAttribute('role', 'tablist');
-  tabs.setAttribute('aria-label', '规划章节');
-  const all = strategySections(strategy.content);
-  const experiment = all.find((section) => section.id === 'experiment');
-  const full = all.find((section) => section.id === 'full');
-  const sections = [
-    ...(experiment ? [experiment] : []),
-    { id: 'evidence', label: '看规划依据', parts: [...all.filter((section) => !['experiment', 'full'].includes(section.id)), full] },
-  ];
-  const experimentActions = element('div', 'experiment-actions');
-  const recorded = dossier.entries.findLast((entry) => entry.experiment?.planHash === strategy.hash);
-  if (recorded) experimentActions.append(element('span', 'muted', '已记录结果 #' + recorded.id));
-  if (strategy.hash) experimentActions.append(button(recorded ? '再记一条' : '记结果', 'secondary', () => openResult(strategy)));
-  const panel = element('div', 'plan-panel');
-  panel.id = 'plan-panel';
-  panel.setAttribute('role', 'tabpanel');
-  panel.tabIndex = 0;
-  const controls = sections.map((section, index) => {
-    const control = element('button', 'plan-tab', section.label);
-    control.type = 'button';
-    control.id = 'plan-tab-' + section.id;
-    control.setAttribute('role', 'tab');
-    control.setAttribute('aria-controls', panel.id);
-    control.addEventListener('click', () => activate(index));
-    control.addEventListener('keydown', (event) => {
-      const keys = { ArrowLeft: (index + sections.length - 1) % sections.length,
-        ArrowRight: (index + 1) % sections.length, Home: 0, End: sections.length - 1 };
-      if (!Object.hasOwn(keys, event.key)) return;
-      event.preventDefault();
-      activate(keys[event.key]);
-      controls[keys[event.key]].focus();
-    });
-    tabs.append(control);
-    return control;
-  });
-  function activate(index) {
-    selectedSection = sections[index].id;
-    controls.forEach((control, position) => {
-      control.tabIndex = position === index ? 0 : -1;
-      control.setAttribute('aria-selected', String(position === index));
-    });
-    panel.setAttribute('aria-labelledby', controls[index].id);
-    const selected = sections[index];
-    experimentActions.hidden = selected.id !== 'experiment';
-    if (selected.text) {
-      panel.replaceChildren(formatted(selected.text));
-    } else {
-      panel.replaceChildren(...selected.parts.map(({ label, text }, position) => {
-        const section = element('details', 'plan-reference');
-        section.open = position === 0;
-        section.append(element('summary', '', label), formatted(text));
-        return section;
-      }));
-    }
+function row(label, value) {
+  const item = element('div', 'experiment-row');
+  item.append(element('dt', '', label), element('dd', '', value));
+  return item;
+}
+
+function planDetails(strategy, summary) {
+  const disclosure = element('details', 'disclosure');
+  disclosure.open = !summary;
+  disclosure.append(element('summary', '', '看规划依据'));
+  for (const { id, label, text } of strategySections(strategy.content)) {
+    if (id === 'full') continue;
+    const section = element('section', 'plan-reference');
+    section.append(element('h3', '', label), formatted(text));
+    disclosure.append(section);
   }
-  activate(Math.max(0, sections.findIndex(({ id }) => id === selectedSection)));
-  const bar = element('div', 'experiment-bar');
-  bar.append(tabs, experimentActions);
-  region.append(bar, panel);
-  return region;
+  const full = element('details', 'full-preview');
+  full.open = !summary;
+  full.append(element('summary', '', '查看完整规划'), formatted(strategy.content));
+  disclosure.append(full);
+  return disclosure;
 }
 
 function recordCard(counts) {
   const records = element('section', 'portfolio-card records');
-  const head = element('div', 'section-heading');
-  head.append(element('h3', '', '证据档案'), element('p', 'muted', '每条记录都有编号，可以回看规划里的依据。'));
-  records.append(head);
+
   const filters = element('div', 'record-filters');
   filters.setAttribute('aria-label', '筛选记录类型');
   const results = element('div', 'record-results');
@@ -513,7 +489,7 @@ function recordCard(counts) {
     const entries = dossier.entries.filter(({ type }) => recordFilter === 'all' || type === recordFilter);
     results.replaceChildren();
     if (!entries.length) {
-      results.append(element('p', 'muted record-empty', recordFilter === 'all' ? '从右侧记下一条具体线索。' : '这个类型暂时没有记录。'));
+      results.append(element('p', 'muted record-empty', recordFilter === 'all' ? '可以先记一条真实经历、反馈或点子。' : '这个类型暂时没有记录。'));
     }
     for (const entry of entries.slice().reverse()) {
       const item = element('article', 'record-row');
@@ -540,13 +516,20 @@ function recordCard(counts) {
     }
   }
   display();
-  records.append(filters, results);
+  if (dossier.entries.length) {
+    const filterPanel = element('details', 'record-filter-panel');
+    filterPanel.append(element('summary', '', '筛选记录'), filters);
+    records.append(filterPanel);
+  }
+  records.append(results);
   return records;
 }
 
 function quickCapture() {
   const add = element('form', 'portfolio-card record-form');
-  add.append(element('h3', '', '快速记录'));
+  const title = element('h2', '', '记一条');
+  title.id = 'journal-title';
+  add.append(title);
   const entryType = element('select');
   entryType.id = 'entry-type';
   entryType.disabled = busy;
@@ -579,94 +562,101 @@ function quickCapture() {
   checkbox.checked = note.update && modelConnected;
   checkbox.addEventListener('change', () => { note.update = checkbox.checked; });
   autoupdate.append(checkbox, '保存后生成规划提案');
-  footer.append(autoupdate, save);
-  add.append(fieldLabel, entryType, textLabel, text, footer);
-  add.addEventListener('submit', (event) => {
+  const options = element('details', 'full-preview');
+  options.append(element('summary', '', '保存选项'), autoupdate);
+  footer.append(button('取消', 'secondary', () => journalDialog.close()), save);
+  const errorNote = element('p', 'error');
+  errorNote.setAttribute('role', 'alert');
+  errorNote.hidden = true;
+  add.append(fieldLabel, entryType, textLabel, text, options, errorNote, footer);
+  add.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (!note.text.trim()) return;
-    perform(async () => {
+    if (!note.text.trim() || save.disabled) return;
+    save.disabled = true;
+    errorNote.hidden = true;
+    try {
       const { type, text, update } = note;
       await request('/api/side-hustle', { type, text });
       note.text = '';
       await loadPortfolio();
-      if (update && modelConnected) await generateStrategy();
-    });
+      journalDialog.close();
+      render();
+      if (update && modelConnected) perform(generateStrategy);
+    } catch (error) {
+      errorNote.textContent = error.message;
+      errorNote.hidden = false;
+    } finally {
+      save.disabled = false;
+    }
   });
 
   return add;
 }
 
-function journalBreakdown(counts, total) {
-  const card = element('section', 'portfolio-card journal-breakdown');
-  card.append(element('h3', '', '证据构成'));
-  for (const [type, label] of Object.entries(categories)) {
-    const row = element('div', 'evidence-bar');
-    row.dataset.category = type;
-    const title = element('div', 'evidence-bar-title');
-    title.append(element('span', '', label), element('strong', '', String(counts[type])));
-    const bar = element('progress');
-    bar.max = total || 1;
-    bar.value = counts[type];
-    bar.setAttribute('aria-label', label + '记录数');
-    row.append(title, bar);
-    card.append(row);
-  }
-  return card;
+function renderJournal() {
+  const counts = { idea: 0, experience: 0, feedback: 0, review: 0 };
+  for (const { type } of dossier.entries) counts[type]++;
+  const header = element('header', 'page-header');
+  const copy = element('div');
+  copy.append(element('p', '', '回看做过的事、别人的反馈和实验结果。'));
+  header.append(copy, button('记一条', 'primary', () => {
+    byId('journal-form-host').replaceChildren(quickCapture());
+    journalDialog.showModal();
+    byId('entry-text').focus();
+  }));
+  portfolio.replaceChildren(header, recordCard(counts));
 }
 
 function renderPortfolio() {
-  const counts = { idea: 0, experience: 0, feedback: 0, review: 0 };
-  for (const { type } of dossier.entries) counts[type]++;
-  const total = dossier.entries.length;
-  const latest = dossier.entries.at(-1)?.id || 0;
-  const revision = dossier.strategy?.revision;
-  const newCount = dossier.entries.filter((entry) => entry.id > (revision || 0)).length;
-  const status = dossier.strategy
-    ? (revision === latest ? '已更新至 #' + revision : '有新记录')
-    : '尚未生成';
+  const strategy = dossier.strategy;
+  const revision = strategy?.revision || 0;
+  const newer = dossier.entries.filter((entry) => entry.id > revision);
+  const recorded = strategy?.hash && dossier.entries.findLast((entry) => entry.experiment?.planHash === strategy.hash);
+  const hasResults = newer.some((entry) => entry.experiment);
+  const summary = strategy?.content && experimentSummary(strategy.content);
+  const header = element('header', 'page-header');
+  const copy = element('div');
+  copy.append(element('h2', '', summary?.title || '本周实验'));
+  if (!strategy) copy.append(element('p', 'subhead', dossier.entries.length
+    ? '用档案里的真实经历，生成一个本周能完成的验证。'
+    : '先聊一个真实例子，存进档案后就可以生成实验。'));
+  header.append(copy);
+  const update = button(hasResults ? '根据结果更新' : strategy ? '更新规划' : '生成实验', 'primary', () => perform(generateStrategy));
+  update.disabled = busy || !dossier.entries.length || !modelConnected;
 
-  const hero = element('header', 'portfolio-hero');
-  const intro = element('div', 'hero-copy');
-  intro.append(element('h2', '', '找到值得试的副业'),
-    element('p', '', '把你做过的事和收到的反馈，变成下一次可验证的行动。'));
-  const capture = button('聊一个例子', 'hero-button', () => beginChat('coach'));
-  hero.append(intro, capture);
-
-  const overview = element('div', 'metric-grid');
-  overview.hidden = !total;
-  overview.append(
-    metric('累计记录', total, '点子、经验、反馈与复盘', '▤'),
-    metric('反馈与复盘', counts.feedback + counts.review, '外部反馈与行动结果', '◎'),
-    metric('待纳入规划', newCount, '新增且未写入当前规划', '◇'),
-  );
-
-  const plan = element('section', 'portfolio-card strategy');
-  const head = element('div', 'strategy-heading');
-  const heading = element('div', 'section-heading');
-  heading.append(element('h3', '', '优势与行动规划'), element('p', 'muted', '先看本周实验，再看它为什么值得做。'));
-  const actions = element('div', 'strategy-controls');
-  const badge = element('span', 'state', status);
-  badge.dataset.state = dossier.strategy && revision === latest ? 'completed' : 'waiting_approval';
-  const needsResultReview = dossier.entries.some((entry) => entry.experiment && entry.id > (revision || 0));
-  const updateLabel = needsResultReview && dossier.strategy ? '根据结果更新' : dossier.strategy ? '更新规划' : '生成规划';
-  const update = button(updateLabel, 'primary', () => perform(generateStrategy));
-  update.disabled = busy || !latest || !modelConnected;
-  actions.append(badge, update);
-  head.append(heading, actions);
-  plan.append(head);
-  if (dossier.strategy?.content) {
-    plan.append(planTabs(dossier.strategy));
-  } else {
-    plan.append(element('p', 'plan-empty', modelConnected
-      ? '保存第一条真实记录后，就能生成一份带证据的规划。'
-      : '先积累记录。连接模型后即可生成个性化规划。'));
+  if (!strategy?.content) {
+    const action = dossier.entries.length ? update : button('聊一个例子', 'primary', () => beginChat('coach'));
+    portfolio.replaceChildren(header, action);
+    if (dossier.entries.length && !modelConnected) portfolio.append(element('p', 'muted', '连接模型后即可生成实验。'));
+    return;
   }
-  plan.append(element('p', 'strategy-privacy muted', modelConnected
-    ? '生成规划时，近期记录和上一版规划会发送给当前模型。'
-    : '离线模式下，可继续保存本地记录。'));
 
-  portfolio.replaceChildren(hero, overview, plan, ...(total ? [recordCard(counts)] : []));
-  portfolioTools.replaceChildren(quickCapture(), ...(total ? [journalBreakdown(counts, total)] : []));
+  if (strategy.hash && !recorded) header.append(button('记结果', 'primary', () => openResult(strategy)));
+  const details = element('dl', 'experiment-rows');
+  for (const [key, label] of [['budget', '时间与成本'], ['action', '先做什么'], ['signal', '观察什么']]) {
+    if (summary?.[key]) details.append(row(label, summary[key]));
+  }
+  const source = element('p', 'source-note', strategy.revision ? '基于记录 #' + strategy.revision : '已批准的工作区规划');
+  const footer = element('div', 'experiment-update');
+  if (recorded) {
+    const copy = element('div');
+    copy.append(element('h3', '', '已记录结果 #' + recorded.id), element('p', 'evidence-note', recorded.text));
+    footer.append(copy);
+  }
+  const updateActions = element('div', 'update-actions');
+  if (recorded && strategy.hash) updateActions.append(button('再记一条', 'secondary', () => openResult(strategy)));
+  if (newer.length) {
+    if (!hasResults && strategy.hash && !recorded) update.className = 'secondary';
+    updateActions.append(update);
+  }
+  else {
+    update.className = 'text-button';
+    updateActions.append(update);
+  }
+  footer.append(updateActions);
+  portfolio.replaceChildren(header);
+  if (details.childElementCount) portfolio.append(details);
+  portfolio.append(planDetails(strategy, summary && details.childElementCount), source, footer);
 }
 
 function renderHistory() {
@@ -674,13 +664,14 @@ function renderHistory() {
   const search = sessionSearch.value.trim().toLocaleLowerCase();
   const matching = sessions.filter((session) => !search || session.title?.toLocaleLowerCase().includes(search));
   if (!matching.length) history.append(element('p', 'muted', search ? '没有匹配的会话' : '还没有会话'));
-  for (const session of matching) {
+  for (const session of (search ? matching : matching.slice(0, 6))) {
     const item = button('', 'session', () => perform(async () => {
       setCurrent(await api('/' + session.id));
       page = 'chat';
       prompt.value = '';
     }));
-    item.append(element('span', '', session.title || '未命名会话'));
+    item.append(element('span', 'conversation-icon', '▱'), element('span', '', session.title || '未命名会话'));
+    item.firstElementChild.setAttribute('aria-hidden', 'true');
     item.dataset.state = session.status;
     item.title = session.title || '未命名会话';
     if (session.id === current?.id) item.setAttribute('aria-current', 'true');
@@ -706,71 +697,88 @@ function renderRunDetails() {
 }
 
 function render(scrollToEnd = false) {
-  byId('new').disabled = busy;
+  const isChat = page === 'chat';
+  const isWelcome = isChat && !current && !busy;
+  const main = byId('main');
+  main.className = isWelcome ? 'welcome-view' : isChat ? 'chat-view' : 'document-view';
+  for (const [id, selected] of [['new', isChat && chatMode === 'coach'], ['portfolio-button', page === 'experiment'],
+    ['journal-button', page === 'journal']]) {
+    byId(id).disabled = busy;
+    byId(id).setAttribute('aria-current', selected ? 'page' : 'false');
+  }
   byId('workspace-chat').disabled = busy;
   const state = byId('session-state');
   state.dataset.state = busy ? 'running' : (current?.status || 'new');
-  state.textContent = busy ? '处理中' : (labels[current?.status] || '新会话');
+  state.textContent = busy ? '处理中' : (labels[current?.status] || '');
+  state.hidden = !isChat || (!busy && (!current || current.status === 'completed'));
+  byId('view-title').textContent = page === 'experiment' ? '本周实验' : page === 'journal' ? '副业档案'
+    : chatMode === 'coach' ? (current ? '副业对话' : '开始探索') : chatMode === 'strategy' ? '规划更新' : '工作区对话';
   renderHistory();
-  renderRunDetails();
-  const isPortfolio = page === 'portfolio';
-  byId('view-title').textContent = isPortfolio ? '副业档案'
-    : chatMode === 'coach' ? '副业探索' : chatMode === 'strategy' ? '规划会话' : '工作区对话';
-  state.hidden = isPortfolio;
-  byId('portfolio-button').disabled = busy;
-  byId('portfolio-button').setAttribute('aria-current', isPortfolio ? 'page' : 'false');
-  byId('input-area').hidden = isPortfolio;
-  if (isPortfolio) byId('capture-status').hidden = true;
-  portfolio.hidden = !isPortfolio;
-  portfolioTools.hidden = !isPortfolio;
-  byId('run-tools').hidden = isPortfolio;
-  feed.hidden = isPortfolio;
-  if (isPortfolio) {
-    renderPortfolio();
+  const toolsPanel = byId('run-tools');
+  toolsPanel.hidden = !isChat || !current?.events?.length;
+  if (!toolsPanel.hidden) renderRunDetails();
+  if (inputArea.parentElement !== composerDock) composerDock.append(inputArea);
+  portfolio.hidden = isChat;
+  feed.hidden = !isChat;
+  inputArea.hidden = !isChat || Boolean(current?.pending);
+  if (!isChat) {
+    byId('capture-status').hidden = true;
+    if (page === 'journal') renderJournal();
+    else renderPortfolio();
     return;
   }
 
   feed.replaceChildren();
-  if (!current && !busy) feed.append(chatMode === 'coach' ? coachWelcome() : workspaceWelcome());
+  if (isWelcome) {
+    const welcome = chatMode === 'coach' ? coachWelcome() : workspaceWelcome();
+    welcome.append(inputArea);
+    if (chatMode === 'coach') welcome.append(element('p', 'welcome-example', '例如：我把一份很长的说明整理成了一页使用指南。'));
+    feed.append(welcome);
+  }
   const latestUser = current?.messages.findLast((item) => item.role === 'user');
-  for (const item of current?.messages || []) {
-    feed.append(message(item, !busy && chatMode === 'coach' && item === latestUser));
+  if (!(current?.mode === 'strategy' && current.pending)) {
+    for (const item of current?.messages || []) {
+      feed.append(message(item, !busy && chatMode === 'coach' && item === latestUser));
+    }
   }
   if (outgoing) feed.append(message({ role: 'user', content: outgoing }));
-  prompt.placeholder = chatMode === 'coach' ? '讲一个真实的小例子…' : '描述一个目标，或问问当前项目…';
+  prompt.placeholder = chatMode === 'coach' ? (isWelcome ? '讲一个真实的小例子…' : '继续聊这个例子…')
+    : '描述一个目标，或问问当前项目…';
   if (busy) {
     const last = current?.events.at(-1);
-    const activity = last?.type === 'tool.started' ? (tools[last.name] || last.name) : 'Agent 正在处理';
+    const activity = last?.type === 'tool.started' ? (tools[last.name] || last.name) : '正在处理';
     feed.append(element('p', 'working', activity + '…'));
-  }
-  else if (current?.pending) feed.append(approval(current.pending));
+  } else if (current?.pending) feed.append(approval(current.pending));
   else if (current && current.status !== 'completed') {
-    const state = element('section', 'approval');
-    state.append(element('h3', '', labels[current.status] || '会话未结束'));
-    if (current.error) state.append(element('p', 'error', current.error));
+    const outcome = element('section', 'approval');
+    outcome.append(element('h2', '', labels[current.status] || '会话未结束'));
+    if (current.error) outcome.append(element('p', 'error', current.error));
     if (current.status === 'running') {
-      state.append(button('刷新状态', 'secondary', () => perform(async () => setCurrent(await api('/' + current.id)))));
+      outcome.append(button('刷新状态', 'secondary', () => perform(async () => setCurrent(await api('/' + current.id)))));
     }
-    state.append(button('继续原任务', 'secondary', retry));
-    feed.append(state);
+    outcome.append(button('继续原任务', 'secondary', retry));
+    feed.append(outcome);
   }
 
   prompt.disabled = busy || Boolean(current && current.status !== 'completed');
   byId('send').disabled = prompt.disabled;
-  const hint = byId('hint');
-  if (current?.pending) hint.textContent = '处理文件审批后即可继续';
-  else hint.replaceChildren(element('kbd', '', 'Enter'), ' 发送 · ', element('kbd', '', 'Shift + Enter'), ' 换行');
-  if (scrollToEnd) requestAnimationFrame(() => {
-    byId('scroll').scrollTop = byId('scroll').scrollHeight;
+  if (scrollToEnd && !isWelcome) requestAnimationFrame(() => {
+    const scroll = byId('scroll');
+    scroll.scrollTop = current?.pending ? 0 : scroll.scrollHeight;
   });
 }
 
 sessionSearch.addEventListener('input', renderHistory);
 
-byId('portfolio-button').addEventListener('click', () => perform(async () => {
-  await loadPortfolio();
-  page = 'portfolio';
-}));
+function openDocument(view) {
+  perform(async () => {
+    await loadPortfolio();
+    page = view;
+    byId('scroll').scrollTop = 0;
+  });
+}
+byId('portfolio-button').addEventListener('click', () => openDocument('experiment'));
+byId('journal-button').addEventListener('click', () => openDocument('journal'));
 
 function beginChat(mode) {
   setCurrent(undefined);
@@ -804,7 +812,7 @@ byId('result-form').addEventListener('submit', async (event) => {
     await loadPortfolio();
     resultDialog.close();
     render();
-    byId('portfolio').querySelector('.experiment-actions button')?.focus();
+    byId('portfolio').querySelector('.update-actions .primary, .update-actions .secondary')?.focus();
   } catch (error) {
     feedback.textContent = error.message;
     feedback.hidden = false;
@@ -859,7 +867,7 @@ byId('composer').addEventListener('submit', (event) => {
 try {
   await Promise.all([refresh(), loadPortfolio()]);
   const last = localStorage.getItem('last-session');
-  if (sessions.some(({ id }) => id === last)) setCurrent(await api('/' + last));
+  if (sessions.some(({ id, status }) => id === last && status !== 'completed')) setCurrent(await api('/' + last));
 } catch (error) {
   showError(error.message);
 }

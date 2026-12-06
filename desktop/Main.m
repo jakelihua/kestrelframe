@@ -21,6 +21,7 @@
         styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
         backing:NSBackingStoreBuffered defer:NO];
     self.window.title = @"KestrelFrame";
+    self.window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
     self.window.minSize = NSMakeSize(640, 500);
     self.window.releasedWhenClosed = NO;
     self.web = [[WKWebView alloc] initWithFrame:NSZeroRect];
@@ -78,8 +79,8 @@
 - (void)showWelcome {
     [self.web loadHTMLString:
         @"<meta charset='utf-8'><style>"
-        "body{font:16px -apple-system,sans-serif;background:#faf8f5;color:#192036;display:grid;place-items:center;height:100vh;margin:0}"
-        "main{max-width:420px;padding:26px}p{line-height:1.7;color:#646a7b}</style>"
+        "body{font:16px -apple-system,sans-serif;background:#fafaf7;color:#222825;display:grid;place-items:center;height:100vh;margin:0}"
+        "main{max-width:420px;padding:26px}p{line-height:1.7;color:#606b64}</style>"
         "<main><h1>KestrelFrame</h1><p>打开一个本地项目目录开始聊天。连接 DeepSeek 后，Agent 可以读取工作区、制定计划并提出文件变更。</p></main>"
         baseURL:nil];
 }

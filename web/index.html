@@ -11,52 +11,58 @@
   <div class="shell">
     <aside class="sidebar">
       <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><i></i></span>KestrelFrame</a>
-      <div class="workspace-nav">
-        <button id="portfolio-button" class="new" type="button"><span aria-hidden="true">◇</span> 副业档案</button>
-        <button id="new" class="new" type="button"><span aria-hidden="true">＋</span> 开始探索</button>
-        <details class="secondary-tools"><summary>更多工具</summary><button id="workspace-chat" type="button">工作区对话</button></details>
-      </div>
+      <nav class="workspace-nav" aria-label="工作台">
+        <button id="new" class="nav-button" type="button"><span aria-hidden="true">＋</span>开始探索</button>
+        <button id="portfolio-button" class="nav-button" type="button"><span aria-hidden="true">▤</span>本周实验</button>
+        <button id="journal-button" class="nav-button" type="button"><span aria-hidden="true">▣</span>副业档案</button>
+      </nav>
       <div class="history">
-        <h2>会话历史</h2>
-        <label class="sr-only" for="session-search">搜索会话</label>
-        <input id="session-search" type="search" autocomplete="off" placeholder="搜索会话…" spellcheck="false">
-        <nav id="sessions" aria-label="会话历史"></nav>
+        <h2>最近对话</h2>
+        <nav id="sessions" aria-label="最近对话"></nav>
+        <details class="secondary-tools"><summary>更多工具</summary>
+          <label class="sr-only" for="session-search">搜索会话</label>
+          <input id="session-search" type="search" autocomplete="off" placeholder="搜索会话…" spellcheck="false">
+          <button id="workspace-chat" type="button">工作区对话</button>
+        </details>
       </div>
       <footer class="workspace">
         <span class="folder-icon" aria-hidden="true"></span>
-        <div><p>当前工作区</p><strong id="workspace-name">正在连接</strong></div>
+        <strong id="workspace-name">正在连接</strong>
       </footer>
     </aside>
-    <main>
+    <main id="main">
       <header class="top">
         <div class="top-heading"><h1 id="view-title">副业档案</h1><p id="session-state" class="state" role="status">新会话</p></div>
-        <div id="model" class="model">正在连接</div>
+        <details id="run-tools" class="run-tools" hidden>
+          <summary>执行详情</summary>
+          <div class="run-content">
+            <section><h2>任务计划</h2><div id="plan"></div></section>
+            <section><h2>执行轨迹</h2><div id="events"></div></section>
+          </div>
+        </details>
       </header>
       <div id="scroll" class="scroll">
         <div id="feed" class="feed" aria-live="polite" hidden></div>
         <div id="portfolio" class="portfolio"></div>
       </div>
       <div class="feedback-area"><p id="error" class="error page-error" role="alert" hidden></p><p id="capture-status" class="capture-status" role="status" hidden></p></div>
-      <div id="input-area" class="input-area" hidden>
-        <form id="composer">
-          <label class="sr-only" for="prompt">输入消息</label>
-          <textarea id="prompt" rows="2" maxlength="16000" placeholder="描述一个目标，或问问当前项目…" required></textarea>
-          <div class="composer-bottom">
-            <p id="hint" class="hint"><kbd>Enter</kbd> 发送 · <kbd>Shift + Enter</kbd> 换行</p>
-            <button class="primary" id="send" type="submit">发送</button>
-          </div>
-        </form>
+      <div id="composer-dock">
+        <div id="input-area" class="input-area" hidden>
+          <form id="composer">
+            <label class="sr-only" for="prompt">输入消息</label>
+            <textarea id="prompt" rows="2" maxlength="16000" placeholder="描述一个目标，或问问当前项目…" required></textarea>
+            <div class="composer-bottom">
+              <span id="model" class="model">正在连接</span>
+              <button class="primary send-button" id="send" type="submit" aria-label="发送" title="发送">↑</button>
+            </div>
+          </form>
+        </div>
       </div>
     </main>
-    <aside class="activity" aria-label="工作台辅助面板">
-      <div id="portfolio-tools"></div>
-      <div id="run-tools" hidden>
-        <h2>运行详情</h2>
-        <section class="detail"><h3>任务计划</h3><div id="plan"></div></section>
-        <section class="detail"><h3>执行轨迹</h3><div id="events"></div></section>
-      </div>
-    </aside>
   </div>
+  <dialog id="journal-dialog" aria-labelledby="journal-title">
+    <div id="journal-form-host"></div>
+  </dialog>
   <dialog id="capture-dialog" aria-labelledby="capture-title">
     <form id="capture-form">
       <h2 id="capture-title">存入副业档案</h2>

@@ -34,7 +34,11 @@
 
 验收用虚构样例记了「发出三份指南试用邀请、无人回复」。真实 DeepSeek 在下一版引用这条记录，保留副业方向，把下一步改成确认邀请是否被看到，并在必要时调整触达方式。自动测试覆盖旧规划冲突、重试去重与结果进入下一版。这个验收验证的是操作和判断链，尚未测量真实使用者能否在 48 小时内开始实验、七天内带回结果。
 
-后续日志每次记四件事：**看到了什么 → 改了什么 → 怎么验证 → 保留还是撤回**。可以从这里追到对应的代码、实验或版本。
+## v0.6 · 每个页面优先完成一件事
+
+试用反馈指出，仪表盘和常驻执行侧栏让新版仍然像一个需要学习的开发工具。先画了探索首页和本周实验，确认方向后再做进桌面客户端。现在左栏只有三个主要入口，首页只问一个问题，本周实验把时间、行动和观察信号排在同一列，证据和执行详情随时可展开。
+
+用虚构样例走了一轮：存入一条实验结果，收到 DeepSeek 的更新提案，对照前后动作，批准新版，再回档案核对结果与其原规划的关联。旧规划缺少新版摘要所需的标题时，仍展示原稿并允许继续记录实验结果。
 
 ## English summary
 
@@ -43,5 +47,7 @@ KestrelFrame began as a local agent harness with durable sessions, tool adapters
 The first usability trial exposed an onboarding problem. The assistant asked five questions at once and the interface still resembled a general developer tool. The revised flow starts with a single example, lets the user review what to save, and returns to the weekly experiment after plan approval.
 
 The weekly experiment now has a result action. It records what the user did and what the other person did, links those facts to the exact approved plan, and offers a new proposal for review. A live synthetic walkthrough checked that no reply triggered a reachability check rather than a market verdict.
+
+Feedback on the dashboard led to a three-entry desktop workspace and a single-column experiment. Planning evidence and run details open on demand. A live synthetic walkthrough saved a result, compared the proposed next action with the previous one, approved the update, and checked the original result in the journal.
 
 The first research-informed paired pilot improved concrete start cues and weekly budget coverage, but also invented a relationship between contact groups. The default stayed unchanged. The next experiment will focus on grounding and on whether people actually start and finish their experiments. The public fixtures are synthetic. [Protocol and results](../experiments/README.md)

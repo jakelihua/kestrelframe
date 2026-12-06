@@ -83,7 +83,7 @@ The [experiment log](experiments/README.md) records the paired test protocol and
 
 ## Interface references
 
-The dashboard layout draws on [Shadcn Admin](https://shadcn-admin.netlify.app/), keyboard interaction follows the patterns in [Radix Tabs](https://www.radix-ui.com/primitives/docs/components/tabs), and the journal summary draws on [Tremor](https://www.tremor.so/). The strategy opens on the current experiment. A second tab groups the strengths profile, other directions, longer plan, and original text.
+The desktop workspace has three entries: **Explore**, **This Week**, and **Journal**. The experiment keeps the next action, budget, and observable signal in one column. Expand the planning evidence to trace a recommendation back to your journal. When new results change the plan, you can compare the previous and proposed action before approving the update. Earlier UI explorations drew on [Shadcn Admin](https://shadcn-admin.netlify.app/).
 
 ## Workspace and privacy
 
