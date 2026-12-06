@@ -4,6 +4,10 @@
 
 [English](README.md) · [制作日志](docs/build-log.md) · [MIT 许可证](LICENSE)
 
+[**下载 macOS 客户端（v0.8.0）**](https://github.com/jakelihua/local-harness/releases/download/v0.8.0/KestrelFrame-v0.8.0-macOS-arm64.zip) · [体验离线 HTML 演示](https://github.com/jakelihua/local-harness/releases/download/v0.8.0/KestrelFrame-Activity-Mock.html) · [版本说明](https://github.com/jakelihua/local-harness/releases/tag/v0.8.0)
+
+![KestrelFrame 副业路线与动态记录图，使用虚构数据](docs/activity-preview.jpg)
+
 你可能还没想清楚做什么副业，但手里往往已经有线索。比如别人总来找你解决同一类问题，你随手做的模板被反复转发，或者某次很小的尝试，让你看见了真实需求。KestrelFrame 帮你把这些容易被忽略的线索留住，从中找出可迁移的能力，再把一个方向拆成这周就能做的验证。
 
 KestrelFrame 是一个开源副业助手。它用本地档案积累你的点子、经验、反馈和复盘，从有编号的记录里提炼优势画像，再生成一份可以审批、更新和回看的行动规划。
@@ -16,6 +20,7 @@ KestrelFrame 是一个开源副业助手。它用本地档案积累你的点子�
 | 会做很多事，说不清哪项能力值得拿去做副业 | 一份能追溯到原始记录的优势画像，区分观察、外部反馈和待验证假设 |
 | 想法太多，周末只有几个小时 | 少数几个优先方向，写清目标客户、问题、已有证据和缺口 |
 | 每次都重新做计划，做完也不知道要不要继续 | 一个 7 天实验、一条 30 天路线，以及下一次复盘的继续、调整或停止条件 |
+| 想回看哪天试了什么、收到了什么反馈 | 一张按天更新的记录图，点柱子可以查看当天的经历、反馈和实验结果 |
 
 比如，你记下「同事经常请我把杂乱表格整理成模板」「两个人主动找我拿了副本」「其中一人说每周能少花 30 分钟」。助手可以据此提出一个假设：你擅长把重复流程做成别人能用的产物。接下来可以拿一个模板请三位潜在用户试用，记录谁真的用了、卡在哪里、是否愿意为省下的时间付费。下一版规划就从这些结果出发。
 
@@ -31,7 +36,9 @@ KestrelFrame 是一个开源副业助手。它用本地档案积累你的点子�
 
 ### macOS 客户端
 
-准备 Node.js 22+ 和 macOS Command Line Tools，然后构建并打开客户端。
+Apple Silicon Mac（macOS 13+）可直接下载 ZIP，解压后打开 KestrelFrame。客户端需要 Node.js 22+。离线 HTML 演示可直接用浏览器打开，使用虚构数据，刷新后重置。[下载 macOS ZIP](https://github.com/jakelihua/local-harness/releases/download/v0.8.0/KestrelFrame-v0.8.0-macOS-arm64.zip) · [下载离线演示](https://github.com/jakelihua/local-harness/releases/download/v0.8.0/KestrelFrame-Activity-Mock.html)
+
+如果要从源码构建，另需 macOS Command Line Tools。
 
 ```sh
 git clone https://github.com/jakelihua/local-harness.git kestrelframe
@@ -74,6 +81,8 @@ KestrelFrame 用研究决定该验证什么。产品要验证的问题是，一�
 ## 界面设计参考
 
 桌面工作台有三个主入口：「开始探索」「副业路线」「副业档案」。路线页把当前建议放在顶部，一张卡片交代本周先做什么、投入多少、观察什么。下方按周展示接下来 30 天的建议和推进条件。切换「方向分析」，可以看优势依据、备选方向和调整理由，并点开具体档案记录。点「记结果」分别记下实际动作和观察结果，之后可对照新旧动作再决定是否更新。早期工作台设计参考了 [Shadcn Admin](https://shadcn-admin.netlify.app/)。
+
+「记录图」按天显示记录条数。选一天就能查看当天的内容并跳回档案。保存新实验结果后，图会自动选中新记录所在的日期，继续保留你做过的动作和观察结果。
 
 ## 数据放在哪里
 

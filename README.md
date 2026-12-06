@@ -4,6 +4,10 @@
 
 [简体中文](README.zh-CN.md) · [Build log](docs/build-log.md#english-summary) · [MIT License](LICENSE)
 
+[**Download for macOS (v0.8.0)**](https://github.com/jakelihua/local-harness/releases/download/v0.8.0/KestrelFrame-v0.8.0-macOS-arm64.zip) · [Try the offline HTML demo](https://github.com/jakelihua/local-harness/releases/download/v0.8.0/KestrelFrame-Activity-Mock.html) · [Release notes](https://github.com/jakelihua/local-harness/releases/tag/v0.8.0)
+
+![KestrelFrame side hustle route and interactive activity chart with fictional data](docs/activity-preview.jpg)
+
 Good side-hustle ideas rarely arrive as a complete business plan. They show up as the task people keep asking you to do, a workaround you built one evening, a skill you use without thinking, or a small test that taught you what customers actually care about. KestrelFrame helps you capture those signals, spot patterns across them, and turn a promising direction into something you can test this week.
 
 KestrelFrame is an open-source desktop side-hustle copilot backed by a local agent runtime. It keeps a workspace journal, drafts an evidence-linked strengths profile, and proposes a living action plan that you can review and update as new results come in.
@@ -16,6 +20,7 @@ KestrelFrame is an open-source desktop side-hustle copilot backed by a local age
 | Things you do well but seldom think of as skills | A strengths profile that links observations to journal entries and flags hypotheses that need testing |
 | Too many directions and too little time | A short list of options with a prospective audience, their problem, existing evidence, and remaining gaps |
 | A plan that tends to go stale | A seven-day experiment, a 30-day route, and a review point for deciding what to continue, adjust, or drop |
+| A week of actions and feedback to review | An interactive chart that opens each day's journal entries and experiment results |
 
 For example, suppose coworkers repeatedly ask you to clean up reports. One person reuses a template you made, and another asks whether it works for their team. An evidence-based plan might identify workflow simplification as a strength and suggest testing a template with three potential users. Their feedback becomes the next journal entry and the reason to keep going or change course.
 
@@ -41,7 +46,9 @@ flowchart LR
 
 ### macOS desktop
 
-Install Node.js 22+ and the macOS Command Line Tools, then build the native client.
+On Apple Silicon with macOS 13 or later, download the ZIP, extract it, and open KestrelFrame. The app requires Node.js 22+. You can open the standalone HTML demo in a browser. It uses fictional data and resets on reload. [Download the macOS ZIP](https://github.com/jakelihua/local-harness/releases/download/v0.8.0/KestrelFrame-v0.8.0-macOS-arm64.zip) · [Download the offline demo](https://github.com/jakelihua/local-harness/releases/download/v0.8.0/KestrelFrame-Activity-Mock.html)
+
+To build from source, also install the macOS Command Line Tools.
 
 ```sh
 git clone https://github.com/jakelihua/local-harness.git kestrelframe
@@ -84,6 +91,8 @@ The [experiment log](experiments/README.md) records the paired test protocol and
 ## Interface references
 
 The desktop workspace has three entries: **Explore**, **Side Hustle Route**, and **Journal**. The route opens with the recommended direction and a weekly experiment that gives you a first action, a budget, and a signal to observe. A four-week timeline shows suggested milestones and when to proceed. Open the analysis to see how your strengths, alternative directions, and review criteria trace back to journal records. Save your action and the observed result against the approved plan, then compare the proposed update with your previous action. Earlier UI explorations drew on [Shadcn Admin](https://shadcn-admin.netlify.app/).
+
+The **Activity Chart** shows record counts by day. Select a day to inspect its entries and open the original journal notes. Saving an experiment result selects its date automatically so you can review the action and what happened together.
 
 ## Workspace and privacy
 
