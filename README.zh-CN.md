@@ -58,6 +58,10 @@ node src/web.js --root /path/to/your/venture
 
 模型和工具扩展参考了 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)，任务计划与只读委派参考了 [Deep Agents](https://github.com/langchain-ai/deepagents)，可审批写入参考了 [OpenCode](https://opencode.ai/docs/permissions/)。
 
+## 界面设计参考
+
+工作台的布局参考 [Shadcn Admin](https://shadcn-admin.netlify.app/)，规划标签的键盘交互参考 [Radix Tabs](https://www.radix-ui.com/primitives/docs/components/tabs)，档案统计卡参考 [Tremor](https://www.tremor.so/)。策略默认打开本周实验，可以再切换查看优势、方向、长期路线和完整原稿。
+
 ## 数据放在哪里
 
 副业档案和会话保存在工作区的 `.harness/`，获批的规划以 Markdown 保存在当前目录。如果工作区是 Git 仓库，请仅在你打算分享时才提交这些个人内容。生成策略时，近期记录和上一版部分内容会发送给当前模型。更新由你发起，没有后台定时任务。优势和机会需要用真实行为、客户反馈和实验结果验证。

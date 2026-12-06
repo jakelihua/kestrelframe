@@ -1,4 +1,5 @@
 import { reviewDiff } from './diff.js';
+import { strategySections } from './strategy.js';
 
 const byId = (id) => document.getElementById(id);
 const feed = byId('feed');
@@ -6,6 +7,7 @@ const prompt = byId('prompt');
 const history = byId('sessions');
 const sessionSearch = byId('session-search');
 const portfolio = byId('portfolio');
+const portfolioTools = byId('portfolio-tools');
 const categories = { idea: '点子', experience: '经验', feedback: '反馈', review: '复盘' };
 const entryDate = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', year: 'numeric' });
 const labels = {
@@ -33,6 +35,8 @@ let page = 'portfolio';
 let dossier = { entries: [], strategy: null };
 let note = { type: 'idea', text: '', update: false };
 let modelConnected = false;
+let selectedSection = 'experiment';
+let recordFilter = 'all';
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -170,7 +174,9 @@ function formatted(text) {
   const body = element('div', 'text');
   let code;
   let group;
-  for (const line of text.split('\n')) {
+  const lines = text.split('\n');
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
     if (/^\s*\x60{3}/.test(line)) {
       if (code) {
         code = undefined;
@@ -361,16 +367,105 @@ function list(target, items, empty) {
   target.append(ul);
 }
 
-function renderPortfolio() {
-  portfolio.replaceChildren();
-  const title = element('header', 'portfolio-intro');
-  title.append(
-    element('h2', '', '你的副业，从这儿生长'),
-    element('p', '', '记下做过的事、别人给过的反馈和一闪而过的点子。再从这些证据里找优势，挑一个值得试的小生意。'),
-  );
+function metric(label, value, note, glyph) {
+  const card = element('div', 'metric');
+  const header = element('div', 'metric-title');
+  const icon = element('span', 'metric-icon', glyph);
+  icon.setAttribute('aria-hidden', 'true');
+  header.append(element('span', '', label), icon);
+  card.append(header, element('strong', 'metric-value', String(value)), element('span', 'metric-note', note));
+  return card;
+}
 
+function planTabs(content) {
+  const region = element('div', 'planner');
+  const tabs = element('div', 'plan-tabs');
+  tabs.setAttribute('role', 'tablist');
+  tabs.setAttribute('aria-label', '规划章节');
+  const sections = strategySections(content);
+  const panel = element('div', 'plan-panel');
+  panel.id = 'plan-panel';
+  panel.setAttribute('role', 'tabpanel');
+  panel.tabIndex = 0;
+  const controls = sections.map((section, index) => {
+    const control = element('button', 'plan-tab', section.label);
+    control.type = 'button';
+    control.id = 'plan-tab-' + section.id;
+    control.setAttribute('role', 'tab');
+    control.setAttribute('aria-controls', panel.id);
+    control.addEventListener('click', () => activate(index));
+    control.addEventListener('keydown', (event) => {
+      const keys = { ArrowLeft: (index + sections.length - 1) % sections.length,
+        ArrowRight: (index + 1) % sections.length, Home: 0, End: sections.length - 1 };
+      if (!Object.hasOwn(keys, event.key)) return;
+      event.preventDefault();
+      activate(keys[event.key]);
+      controls[keys[event.key]].focus();
+    });
+    tabs.append(control);
+    return control;
+  });
+  function activate(index) {
+    selectedSection = sections[index].id;
+    controls.forEach((control, position) => {
+      control.tabIndex = position === index ? 0 : -1;
+      control.setAttribute('aria-selected', String(position === index));
+    });
+    panel.setAttribute('aria-labelledby', controls[index].id);
+    panel.replaceChildren(formatted(sections[index].text));
+  }
+  activate(Math.max(0, sections.findIndex(({ id }) => id === selectedSection)));
+  region.append(tabs, panel);
+  return region;
+}
+
+function recordCard(counts) {
+  const records = element('section', 'portfolio-card records');
+  const head = element('div', 'section-heading');
+  head.append(element('h3', '', '证据档案'), element('p', 'muted', '每条记录都有编号，可以回看规划里的依据。'));
+  records.append(head);
+  const filters = element('div', 'record-filters');
+  filters.setAttribute('aria-label', '筛选记录类型');
+  const results = element('div', 'record-results');
+  const controls = Object.entries({ all: '全部', ...categories }).map(([type, label]) => {
+    const filter = button(label, 'record-filter', () => {
+      recordFilter = type;
+      display();
+    });
+    const count = type === 'all' ? dossier.entries.length : counts[type];
+    filter.append(element('span', '', String(count)));
+    filter.dataset.filter = type;
+    filters.append(filter);
+    return filter;
+  });
+  function display() {
+    for (const control of controls) control.setAttribute('aria-pressed', String(control.dataset.filter === recordFilter));
+    const entries = dossier.entries.filter(({ type }) => recordFilter === 'all' || type === recordFilter);
+    results.replaceChildren();
+    if (!entries.length) {
+      results.append(element('p', 'muted record-empty', recordFilter === 'all' ? '从右侧记下一条具体线索。' : '这个类型暂时没有记录。'));
+    }
+    for (const entry of entries.slice().reverse()) {
+      const item = element('article', 'record-row');
+      const badge = element('span', 'category', categories[entry.type]);
+      badge.dataset.category = entry.type;
+      const content = element('div', 'record-text', entry.text);
+      const meta = element('div', 'record-id', '#' + entry.id);
+      const time = element('time', '', entryDate.format(new Date(entry.time)));
+      time.dateTime = entry.time;
+      meta.append(time);
+      item.append(badge, content, meta);
+      results.append(item);
+    }
+  }
+  display();
+  records.append(filters, results);
+  return records;
+}
+
+function quickCapture() {
   const add = element('form', 'portfolio-card record-form');
-  add.append(element('h3', '', '记一条证据'));
+  add.append(element('h3', '', '快速记录'));
   const entryType = element('select');
   entryType.id = 'entry-type';
   entryType.disabled = busy;
@@ -387,7 +482,7 @@ function renderPortfolio() {
   text.maxLength = 2400;
   text.required = true;
   text.disabled = busy;
-  text.placeholder = '例如：同事常来找我把杂乱的表格做成能直接用的模板。上周我用两小时整理了一个版本。';
+  text.placeholder = '这次发生了什么？谁遇到了什么问题？';
   text.value = note.text;
   text.addEventListener('input', () => { note.text = text.value; });
   const textLabel = element('label', 'sr-only', '副业记录');
@@ -417,38 +512,80 @@ function renderPortfolio() {
     });
   });
 
-  const plan = element('section', 'portfolio-card strategy');
-  const latest = dossier.entries.at(-1)?.id;
-  const revision = dossier.strategy?.revision;
-  const state = dossier.strategy
-    ? (revision === latest ? '已更新至记录 #' + revision : '有新记录，等待更新')
-    : '尚未生成';
-  const planHeading = element('div', 'strategy-heading');
-  planHeading.append(element('h3', '', '优势画像与行动规划'), element('span', 'state', state));
-  plan.append(planHeading);
-  if (dossier.strategy?.content) plan.append(formatted(dossier.strategy.content));
-  else plan.append(element('p', 'muted', '规划会把行为证据、待验证的优势、7 天实验和 30 天路线放进同一份文档。'));
-  const update = button(dossier.strategy ? '更新规划' : '生成首份规划', 'primary', () => perform(generateStrategy));
-  update.disabled = busy || !latest || !modelConnected;
-  const action = element('div', 'strategy-action');
-  action.append(update, element('small', 'muted', modelConnected
-    ? '生成时会把近期记录和上一版规划发送给当前模型。'
-    : '当前是离线演示。记录可正常保存，生成规划需要连接模型。'));
-  plan.append(action);
+  return add;
+}
 
-  const records = element('section', 'portfolio-card records');
-  records.append(element('h3', '', '已积累 ' + dossier.entries.length + ' 条记录'));
-  if (!latest) records.append(element('p', 'muted', '从一个点子、一项经验或一句真实反馈开始。'));
-  for (const entry of dossier.entries.slice().reverse()) {
-    const item = element('article', 'record-entry');
-    const info = element('div', 'record-meta');
-    const time = element('time', '', entryDate.format(new Date(entry.time)));
-    time.dateTime = entry.time;
-    info.append(element('strong', '', '#' + entry.id + ' · ' + categories[entry.type]), time);
-    item.append(info, element('p', '', entry.text));
-    records.append(item);
+function journalBreakdown(counts, total) {
+  const card = element('section', 'portfolio-card journal-breakdown');
+  card.append(element('h3', '', '证据构成'));
+  for (const [type, label] of Object.entries(categories)) {
+    const row = element('div', 'evidence-bar');
+    row.dataset.category = type;
+    const title = element('div', 'evidence-bar-title');
+    title.append(element('span', '', label), element('strong', '', String(counts[type])));
+    const bar = element('progress');
+    bar.max = total || 1;
+    bar.value = counts[type];
+    bar.setAttribute('aria-label', label + '记录数');
+    row.append(title, bar);
+    card.append(row);
   }
-  portfolio.append(title, add, plan, records);
+  return card;
+}
+
+function renderPortfolio() {
+  const counts = { idea: 0, experience: 0, feedback: 0, review: 0 };
+  for (const { type } of dossier.entries) counts[type]++;
+  const total = dossier.entries.length;
+  const latest = dossier.entries.at(-1)?.id || 0;
+  const revision = dossier.strategy?.revision;
+  const newCount = dossier.entries.filter((entry) => entry.id > (revision || 0)).length;
+  const status = dossier.strategy
+    ? (revision === latest ? '已更新至 #' + revision : '有新记录')
+    : '尚未生成';
+
+  const hero = element('header', 'portfolio-hero');
+  const intro = element('div', 'hero-copy');
+  intro.append(element('h2', '', '找到值得试的副业'),
+    element('p', '', '把你做过的事和收到的反馈，变成下一次可验证的行动。'));
+  const capture = button('＋ 记一条', 'hero-button', () => {
+    byId('entry-text').scrollIntoView({ block: 'nearest' });
+    byId('entry-text').focus();
+  });
+  hero.append(intro, capture);
+
+  const overview = element('div', 'metric-grid');
+  overview.append(
+    metric('累计记录', total, '点子、经验、反馈与复盘', '▤'),
+    metric('反馈与复盘', counts.feedback + counts.review, '外部反馈与行动结果', '◎'),
+    metric('待纳入规划', newCount, '新增且未写入当前规划', '◇'),
+  );
+
+  const plan = element('section', 'portfolio-card strategy');
+  const head = element('div', 'strategy-heading');
+  const heading = element('div', 'section-heading');
+  heading.append(element('h3', '', '优势与行动规划'), element('p', 'muted', '先看本周实验，再看它为什么值得做。'));
+  const actions = element('div', 'strategy-controls');
+  const badge = element('span', 'state', status);
+  badge.dataset.state = dossier.strategy && revision === latest ? 'completed' : 'waiting_approval';
+  const update = button(dossier.strategy ? '更新规划' : '生成规划', 'primary', () => perform(generateStrategy));
+  update.disabled = busy || !latest || !modelConnected;
+  actions.append(badge, update);
+  head.append(heading, actions);
+  plan.append(head);
+  if (dossier.strategy?.content) {
+    plan.append(planTabs(dossier.strategy.content));
+  } else {
+    plan.append(element('p', 'plan-empty', modelConnected
+      ? '保存第一条真实记录后，就能生成一份带证据的规划。'
+      : '先积累记录。连接模型后即可生成个性化规划。'));
+  }
+  plan.append(element('p', 'strategy-privacy muted', modelConnected
+    ? '生成规划时，近期记录和上一版规划会发送给当前模型。'
+    : '离线模式下，可继续保存本地记录。'));
+
+  portfolio.replaceChildren(hero, overview, plan, recordCard(counts));
+  portfolioTools.replaceChildren(quickCapture(), journalBreakdown(counts, total));
 }
 
 function renderHistory() {
@@ -501,6 +638,8 @@ function render(scrollToEnd = false) {
   byId('portfolio-button').setAttribute('aria-current', isPortfolio ? 'page' : 'false');
   byId('input-area').hidden = isPortfolio;
   portfolio.hidden = !isPortfolio;
+  portfolioTools.hidden = !isPortfolio;
+  byId('run-tools').hidden = isPortfolio;
   feed.hidden = isPortfolio;
   if (isPortfolio) {
     renderPortfolio();

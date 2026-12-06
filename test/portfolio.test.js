@@ -9,6 +9,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createSideHustle } from '../src/side-hustle.js';
 import { reviewDiff } from '../web/diff.js';
+import { strategySections } from '../web/strategy.js';
 
 test('逐行审查展示行号、增删和末尾换行变化', () => {
   assert.deepEqual(reviewDiff('one\nold\nlast\n', 'one\nnew\nlast'), {
@@ -121,4 +122,13 @@ test('Web 实时发送存档检查点，规划受限并在审批后才可读', {
   assert.match(await readFile(join(root, 'side-hustle-strategy.md'), 'utf8'), /优势画像/);
   const final = await (await fetch(base + '/api/side-hustle', { headers })).json();
   assert.deepEqual(final.strategy, { revision: 1, content: '## 优势画像\n见记录 #1' });
+});
+
+test('策略默认把本周计划放在首位，并保留原始完整稿', () => {
+  const content = '# 策略\n## 优势画像\n拆解流程 #1\n\`\`\`\n## 30 天路线\n\`\`\`\n## 7 天验证\n联系一位用户\n## 下一次复盘\n记录对方是否试用';
+  const tabs = strategySections(content);
+  assert.deepEqual(tabs.map(({ id }) => id), ['experiment', 'strengths', 'review', 'full']);
+  assert.equal(tabs[0].text, '联系一位用户');
+  assert.equal(tabs.at(-1).text, content);
+  assert.deepEqual(strategySections('旧稿没有标准标题'), [{ id: 'full', label: '完整规划', text: '旧稿没有标准标题' }]);
 });

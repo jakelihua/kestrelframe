@@ -68,6 +68,10 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173). Set `DEEPSEEK_API_KEY` in the envi
 
 The provider and tool boundaries draw on [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), isolated delegation and planning draw on [Deep Agents](https://github.com/langchain-ai/deepagents), and review gates draw on [OpenCode](https://opencode.ai/docs/permissions/).
 
+## Interface references
+
+The dashboard layout draws on [Shadcn Admin](https://shadcn-admin.netlify.app/), keyboard interaction follows the patterns in [Radix Tabs](https://www.radix-ui.com/primitives/docs/components/tabs), and the journal summary draws on [Tremor](https://www.tremor.so/). The strategy opens on the current experiment, with the strengths profile, other directions, longer plan, and original text in separate tabs.
+
 ## Workspace and privacy
 
 This release is for one person using a trusted local workspace. Journal entries and session data are saved under `.harness/`. The approved plan is a Markdown file in that workspace. If the workspace is a Git repository, keep those paths out of commits unless you intend to share them. When you generate a strategy, the model provider receives recent journal entries and a bounded excerpt of the previous plan. There is no background schedule. Treat strengths and opportunities as hypotheses to test. The app does not verify market demand or project income for you.

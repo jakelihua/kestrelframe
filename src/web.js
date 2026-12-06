@@ -36,9 +36,10 @@ for (const [path, name, type] of [
   ['/', 'index.html', 'text/html'],
   ['/app.js', 'app.js', 'text/javascript'],
   ['/diff.js', 'diff.js', 'text/javascript'],
+  ['/strategy.js', 'strategy.js', 'text/javascript'],
   ['/style.css', 'style.css', 'text/css'],
 ]) {
-  assets.set(path, { data: await readFile(new URL('../web/' + name, import.meta.url)), type });
+  assets.set(path, { url: new URL('../web/' + name, import.meta.url), type });
 }
 
 function responseHeaders(contentType) {
@@ -107,8 +108,8 @@ async function handle(req, res) {
   }
   const path = new URL(req.url, 'http://' + host).pathname;
   if (req.method === 'GET' && assets.has(path)) {
-    const { data, type } = assets.get(path);
-    return reply(res, 200, data, type);
+    const { url, type } = assets.get(path);
+    return reply(res, 200, await readFile(url), type);
   }
   if (req.headers['x-local-harness'] !== '1') return reply(res, 403, { error: '缺少本地应用请求标记。' });
   if (req.method === 'GET' && path === '/api/sessions') {
