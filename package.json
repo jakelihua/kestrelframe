@@ -1,0 +1,11 @@
+{
+  "name": "local-harness",
+  "version": "0.1.0",
+  "description": "Local agent runtime with resumable sessions and reviewed workspace edits",
+  "type": "module",
+  "license": "MIT",
+  "engines": {"node": ">=22"},
+  "exports": "./src/index.js",
+  "bin": {"local-harness": "./src/cli.js"},
+  "scripts": {"test": "node --test"}
+}
