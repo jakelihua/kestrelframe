@@ -1,5 +1,5 @@
 import { reviewDiff } from './diff.js';
-import { experimentSummary, strategySections } from './strategy.js';
+import { actionRoute, citedRecords, experimentSummary, resultFacts } from './strategy.js';
 
 const byId = (id) => document.getElementById(id);
 const feed = byId('feed');
@@ -43,6 +43,8 @@ let dossier = { entries: [], strategy: null };
 let note = { type: 'idea', text: '', update: false };
 let modelConnected = false;
 let recordFilter = 'all';
+let recordHighlight;
+let routePanel = 'steps';
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -400,6 +402,7 @@ function approval(pending) {
         && session.events.some((event) => event.type === 'approval.resolved' && event.id === pending.id && (event.ok || event.decision === 'reject'))) {
         await loadPortfolio();
         page = 'experiment';
+        routePanel = 'steps';
       }
     })));
   }
@@ -440,6 +443,9 @@ function openResult(strategy) {
   byId('result-plan').textContent = strategy.revision
     ? '关联到基于记录 #' + strategy.revision + ' 的已批准规划。'
     : '关联到当前工作区的已批准规划。';
+  const signal = experimentSummary(strategy.content)?.signal;
+  byId('result-context').hidden = !signal;
+  byId('result-context').textContent = signal ? '这次要观察：' + signal : '';
   resultDialog.showModal();
   byId('result-action').focus();
 }
@@ -448,23 +454,6 @@ function row(label, value) {
   const item = element('div', 'experiment-row');
   item.append(element('dt', '', label), element('dd', '', value));
   return item;
-}
-
-function planDetails(strategy, summary) {
-  const disclosure = element('details', 'disclosure');
-  disclosure.open = !summary;
-  disclosure.append(element('summary', '', '看规划依据'));
-  for (const { id, label, text } of strategySections(strategy.content)) {
-    if (id === 'full') continue;
-    const section = element('section', 'plan-reference');
-    section.append(element('h3', '', label), formatted(text));
-    disclosure.append(section);
-  }
-  const full = element('details', 'full-preview');
-  full.open = !summary;
-  full.append(element('summary', '', '查看完整规划'), formatted(strategy.content));
-  disclosure.append(full);
-  return disclosure;
 }
 
 function recordCard(counts) {
@@ -493,9 +482,15 @@ function recordCard(counts) {
     }
     for (const entry of entries.slice().reverse()) {
       const item = element('article', 'record-row');
+      item.id = 'record-' + entry.id;
+      item.tabIndex = -1;
+      item.classList.toggle('record-highlight', entry.id === recordHighlight);
       const badge = element('span', 'category', categories[entry.type]);
       badge.dataset.category = entry.type;
-      const content = element('div', 'record-text', entry.text);
+      const content = element('div', 'record-text');
+      const facts = entry.experiment && resultFacts(entry);
+      if (facts) content.append(resultBreakdown(facts));
+      else content.textContent = entry.text;
       const meta = element('div', 'record-id', '#' + entry.id);
       const time = element('time', '', entryDate.format(new Date(entry.time)));
       time.dateTime = entry.time;
@@ -537,7 +532,6 @@ function quickCapture() {
     entryType.add(new Option(label, value));
   }
   entryType.value = note.type;
-  entryType.addEventListener('change', () => { note.type = entryType.value; });
   const fieldLabel = element('label', '', '记录类型');
   fieldLabel.htmlFor = entryType.id;
   const text = element('textarea');
@@ -546,7 +540,17 @@ function quickCapture() {
   text.maxLength = 2400;
   text.required = true;
   text.disabled = busy;
-  text.placeholder = '这次发生了什么？谁遇到了什么问题？';
+  const examples = {
+    idea: '谁遇到什么问题？你想试哪种办法？',
+    experience: '当时谁来找你？你做了什么，后来发生了什么？',
+    feedback: '对方说了什么，之后有没有试用、复用或转介绍？',
+    review: '这次试了什么？观察到了什么，下次想调整哪一步？',
+  };
+  text.placeholder = examples[note.type];
+  entryType.addEventListener('change', () => {
+    note.type = entryType.value;
+    text.placeholder = examples[note.type];
+  });
   text.value = note.text;
   text.addEventListener('input', () => { note.text = text.value; });
   const textLabel = element('label', 'sr-only', '副业记录');
@@ -607,6 +611,79 @@ function renderJournal() {
   portfolio.replaceChildren(header, recordCard(counts));
 }
 
+function resultBreakdown(facts) {
+  const details = element('dl', 'result-facts');
+  details.append(row('我的动作', facts.action), row('观察结果', facts.outcome));
+  return details;
+}
+
+function recordLink(entry, label = '记录 #' + entry.id) {
+  const control = button(label, 'record-link', () => {
+    recordFilter = 'all';
+    recordHighlight = entry.id;
+    page = 'journal';
+    render();
+    const record = byId('record-' + entry.id);
+    record?.focus({ preventScroll: true });
+    record?.scrollIntoView({ block: 'center' });
+  });
+  return control;
+}
+
+function analysisView(sections, revision) {
+  const analysis = element('div', 'route-analysis');
+  for (const [id, label] of [['strengths', '优势与依据'], ['options', '方向取舍'], ['review', '为何调整、何时复盘']]) {
+    const text = sections[id];
+    if (!text) continue;
+    const block = element('section', 'analysis-block');
+    block.append(element('h3', '', label), formatted(text));
+    const references = element('div', 'evidence-links');
+    for (const number of citedRecords(text)) {
+      const entry = dossier.entries.find(({ id }) => id === number && (!revision || id <= revision));
+      if (entry) references.append(recordLink(entry));
+    }
+    if (references.childElementCount) block.append(references);
+    analysis.append(block);
+  }
+  if (!analysis.childElementCount) analysis.append(element('p', 'muted', '这版规划还没有结构化的方向分析。可以查看完整规划。'));
+  return analysis;
+}
+
+function weeklyTimeline(weeks, recorded, condition) {
+  const section = element('section', 'route-timeline');
+  section.append(element('h3', '', '30 天怎么走'));
+  const list = element('ol', 'route-weeks');
+  const current = weeks.find(({ week }) => week === 1);
+  for (const { week, text } of current ? weeks : [{ week: 1, text: '执行上方的本周实验，带回有事实的记录。' }, ...weeks]) {
+    const step = element('li', week === 1 ? 'route-week active' : 'route-week');
+    const marker = element('span', 'week-marker');
+    marker.setAttribute('aria-hidden', 'true');
+    const copy = element('div');
+    const heading = element('div', 'week-heading');
+    heading.append(element('h4', '', '第 ' + week + ' 周'), element('span', 'week-state', week === 1
+      ? (recorded ? '已记结果' : '当前实验') : '待验证'));
+    copy.append(heading, element('p', '', text));
+    if (week === 1 && condition) copy.append(element('p', 'week-condition', '进入下一阶段：' + condition));
+    step.append(marker, copy);
+    list.append(step);
+  }
+  section.append(list);
+  return section;
+}
+
+function routeHistory(records) {
+  const history = element('details', 'route-history');
+  history.append(element('summary', '', '实验记录（' + records.length + '）'));
+  for (const entry of records.slice().reverse()) {
+    const line = element('div', 'route-history-row');
+    const time = element('time', '', entryDate.format(new Date(entry.time)));
+    time.dateTime = entry.time;
+    line.append(recordLink(entry, '结果 #' + entry.id), time);
+    history.append(line);
+  }
+  return history;
+}
+
 function renderPortfolio() {
   const strategy = dossier.strategy;
   const revision = strategy?.revision || 0;
@@ -631,32 +708,81 @@ function renderPortfolio() {
     return;
   }
 
-  if (strategy.hash && !recorded) header.append(button('记结果', 'primary', () => openResult(strategy)));
+  const { direction, weeks, sections } = actionRoute(strategy.content);
+  const intro = element('header', 'route-intro');
+  intro.append(element('h2', '', direction || '我的行动路线'));
+  const source = dossier.entries.find(({ id }) => id === strategy.revision);
+  if (source) intro.append(recordLink(source, '基于记录 #' + source.id));
+  const panels = element('nav', 'route-panels');
+  panels.setAttribute('aria-label', '副业路线视图');
+  for (const [key, label] of [['steps', '行动路线'], ['analysis', '方向分析']]) {
+    const tab = button(label, 'route-tab', () => {
+      routePanel = key;
+      renderPortfolio();
+      portfolio.querySelector('.route-tab[aria-pressed=true]')?.focus({ preventScroll: true });
+    });
+    tab.setAttribute('aria-pressed', String(routePanel === key));
+    panels.append(tab);
+  }
+  portfolio.replaceChildren(intro, panels);
+  if (routePanel === 'analysis') {
+    portfolio.append(analysisView(sections, strategy.revision), fullPlan(strategy));
+    return;
+  }
+
+  const card = element('section', 'current-experiment');
+  const experimentTitle = element('div', 'experiment-title');
+  const headline = element('div');
+  headline.append(element('p', 'current-label', '本周实验'), element('h3', '', summary?.title || '验证这条副业方向'));
+  experimentTitle.append(headline);
+  if (strategy.hash && !recorded) {
+    experimentTitle.append(button('记结果', 'primary', () => openResult(strategy)));
+  } else if (recorded && newer.length && modelConnected) {
+    experimentTitle.append(update);
+  }
+  card.append(experimentTitle);
   const details = element('dl', 'experiment-rows');
-  for (const [key, label] of [['budget', '时间与成本'], ['action', '先做什么'], ['signal', '观察什么']]) {
+  for (const [key, label] of [['action', '先做什么'], ['channel', '在哪验证'], ['budget', '时间与成本'], ['signal', '观察什么']]) {
     if (summary?.[key]) details.append(row(label, summary[key]));
   }
-  const source = element('p', 'source-note', strategy.revision ? '基于记录 #' + strategy.revision : '已批准的工作区规划');
-  const footer = element('div', 'experiment-update');
+  if (details.childElementCount) card.append(details);
+  if (!details.childElementCount) {
+    const original = fullPlan(strategy);
+    original.classList.add('experiment-original');
+    original.open = true;
+    card.append(original);
+  }
   if (recorded) {
-    const copy = element('div');
-    copy.append(element('h3', '', '已记录结果 #' + recorded.id), element('p', 'evidence-note', recorded.text));
-    footer.append(copy);
+    const outcome = element('div', 'recorded-outcome');
+    const facts = resultFacts(recorded);
+    outcome.append(recordLink(recorded, '已记录结果 #' + recorded.id));
+    if (facts) outcome.append(resultBreakdown(facts));
+    else outcome.append(element('p', 'evidence-note', recorded.text));
+    card.append(outcome);
   }
   const updateActions = element('div', 'update-actions');
-  if (recorded && strategy.hash) updateActions.append(button('再记一条', 'secondary', () => openResult(strategy)));
-  if (newer.length) {
-    if (!hasResults && strategy.hash && !recorded) update.className = 'secondary';
+  if (recorded) updateActions.append(button('再记一条', 'secondary', () => openResult(strategy)));
+  if (!update.parentElement) {
+    if (strategy.hash) update.className = 'text-button';
     updateActions.append(update);
   }
-  else {
-    update.className = 'text-button';
-    updateActions.append(update);
+  card.append(updateActions);
+  portfolio.append(card);
+  if (weeks.length) portfolio.append(weeklyTimeline(weeks, recorded, summary?.condition));
+  else if (sections.roadmap) {
+    const roadmap = element('section', 'route-timeline');
+    roadmap.append(element('h3', '', '30 天路线'), formatted(sections.roadmap));
+    portfolio.append(roadmap);
   }
-  footer.append(updateActions);
-  portfolio.replaceChildren(header);
-  if (details.childElementCount) portfolio.append(details);
-  portfolio.append(planDetails(strategy, summary && details.childElementCount), source, footer);
+  const records = dossier.entries.filter((entry) => entry.experiment);
+  if (records.length) portfolio.append(routeHistory(records));
+  if (details.childElementCount) portfolio.append(fullPlan(strategy));
+}
+
+function fullPlan(strategy) {
+  const details = element('details', 'full-preview route-full');
+  details.append(element('summary', '', '查看完整规划'), formatted(strategy.content));
+  return details;
 }
 
 function renderHistory() {
@@ -711,7 +837,7 @@ function render(scrollToEnd = false) {
   state.dataset.state = busy ? 'running' : (current?.status || 'new');
   state.textContent = busy ? '处理中' : (labels[current?.status] || '');
   state.hidden = !isChat || (!busy && (!current || current.status === 'completed'));
-  byId('view-title').textContent = page === 'experiment' ? '本周实验' : page === 'journal' ? '副业档案'
+  byId('view-title').textContent = page === 'experiment' ? '副业路线' : page === 'journal' ? '副业档案'
     : chatMode === 'coach' ? (current ? '副业对话' : '开始探索') : chatMode === 'strategy' ? '规划更新' : '工作区对话';
   renderHistory();
   const toolsPanel = byId('run-tools');
@@ -773,12 +899,17 @@ sessionSearch.addEventListener('input', renderHistory);
 function openDocument(view) {
   perform(async () => {
     await loadPortfolio();
+    recordHighlight = undefined;
+    if (view === 'experiment') routePanel = 'steps';
     page = view;
     byId('scroll').scrollTop = 0;
   });
 }
 byId('portfolio-button').addEventListener('click', () => openDocument('experiment'));
 byId('journal-button').addEventListener('click', () => openDocument('journal'));
+window.addEventListener('hashchange', () => {
+  if (location.hash === '#route' && page !== 'experiment') openDocument('experiment');
+});
 
 function beginChat(mode) {
   setCurrent(undefined);
@@ -812,7 +943,7 @@ byId('result-form').addEventListener('submit', async (event) => {
     await loadPortfolio();
     resultDialog.close();
     render();
-    byId('portfolio').querySelector('.update-actions .primary, .update-actions .secondary')?.focus();
+    portfolio.querySelector('.current-experiment .primary, .update-actions .secondary')?.focus();
   } catch (error) {
     feedback.textContent = error.message;
     feedback.hidden = false;
@@ -868,6 +999,7 @@ try {
   await Promise.all([refresh(), loadPortfolio()]);
   const last = localStorage.getItem('last-session');
   if (sessions.some(({ id, status }) => id === last && status !== 'completed')) setCurrent(await api('/' + last));
+  if (location.hash === '#route') page = 'experiment';
 } catch (error) {
   showError(error.message);
 }

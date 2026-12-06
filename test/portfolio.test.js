@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { createHarness } from '../src/index.js';
 import { createSideHustle } from '../src/side-hustle.js';
 import { reviewDiff } from '../web/diff.js';
-import { experimentSummary, strategySections } from '../web/strategy.js';
+import { actionRoute, citedRecords, experimentSummary, resultFacts, strategySections } from '../web/strategy.js';
 
 test('本周实验摘要保留获批计划中的目标、预算、动作和观察信号', () => {
   const experiment = [
@@ -30,6 +30,30 @@ test('本周实验摘要保留获批计划中的目标、预算、动作和观�
   });
   assert.equal(experimentSummary('## 旧版规划\n请一位读者试用。'), null);
   assert.deepEqual(experimentSummary('## 本周实验\n请一位读者试用。'), { text: '请一位读者试用。' });
+});
+
+test('副业路线只展示原稿支持的阶段、优先动作和记录编号', () => {
+  const content = [
+    '## 方向排序', '**1. 新人上手指南**',
+    '## 7 天验证', '- **交付物**：一页指南。', '- **第一步**：问一位负责人最常被新人问到的流程。',
+    '- **继续**：对方能说出一个具体流程。',
+    '## 30 天路线', '- 第三周：请试用过的人复用。', '- **第 2 周：**拿到流程原话后做样例。',
+    '```', '- 第 4 周：示例。', '```',
+    '## 优势画像', '把流程讲清楚 #1、#2，参考 #1。',
+  ].join('\n');
+  const route = actionRoute(content);
+  assert.equal(route.direction, '新人上手指南');
+  assert.deepEqual(route.weeks, [
+    { week: 2, text: '拿到流程原话后做样例。' },
+    { week: 3, text: '请试用过的人复用。' },
+  ]);
+  assert.equal(experimentSummary(content).action, '问一位负责人最常被新人问到的流程。');
+  assert.equal(experimentSummary(content).condition, '对方能说出一个具体流程。');
+  assert.deepEqual(citedRecords(route.sections.strengths), [1, 2]);
+  const legacy = { text: '我实际做了什么：发出邀请。\n对方实际做了什么：零回复。' };
+  assert.deepEqual(resultFacts(legacy), { action: '发出邀请。', outcome: '零回复。' });
+  assert.deepEqual(resultFacts({ ...legacy, experiment: { action: '面谈', outcome: '确认了一个问题' } }),
+    { action: '面谈', outcome: '确认了一个问题' });
 });
 
 test('逐行审查展示行号、增删和末尾换行变化', () => {
@@ -176,9 +200,12 @@ test('Web 实时发送存档检查点，规划受限并在审批后才可读', {
   assert.equal(savedResult.type, 'review');
   assert.equal(savedResult.experiment.planHash, final.strategy.hash);
   assert.equal(savedResult.experiment.planRevision, 1);
+  assert.equal(savedResult.experiment.action, '发出三份试用邀请');
+  assert.equal(savedResult.experiment.outcome, '没有收到回复');
   const refreshed = await (await fetch(base + '/api/side-hustle', { headers })).json();
   assert.equal(refreshed.strategy.revision, 1);
   assert.equal(refreshed.entries.at(-1).id, savedResult.id);
+  assert.deepEqual(resultFacts(refreshed.entries.at(-1)), { action: '发出三份试用邀请', outcome: '没有收到回复' });
 
 
 });

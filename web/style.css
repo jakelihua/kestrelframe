@@ -171,7 +171,7 @@ textarea::placeholder { color: #657068; }
 .page-header h2, .approval-heading h2 { font-size: clamp(1.48rem, 3vw, 2rem); line-height: 1.34; font-weight: 710; letter-spacing: -.041em; }
 .page-header .subhead { margin-top: 9px; }
 .page-header .primary { margin-top: 5px; }
-.subhead, .muted, .source-note { color: var(--muted); line-height: 1.58; font-size: .86rem; }
+.subhead, .muted { color: var(--muted); line-height: 1.58; font-size: .86rem; }
 .portfolio > .muted { margin-top: 9px; }
 .experiment-rows, .review-rows { border-top: 1px solid var(--line); }
 .experiment-row {
@@ -185,11 +185,71 @@ summary { width: max-content; max-width: 100%; }
 .disclosure > summary { color: var(--accent); font-weight: 630; font-size: .87rem; }
 .plan-reference { margin-top: 15px; }
 .plan-reference h3 { margin-bottom: 6px; font-size: .93rem; }
-.source-note { margin-top: 13px; font-size: .79rem; }
-.experiment-update { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; margin-top: 20px; }
-.experiment-update:has(h3) { border-top: 1px solid var(--line); padding-top: 17px; }
-.experiment-update h3 { font-size: .95rem; margin-bottom: 4px; }
 .update-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+.route-intro { margin-bottom: 17px; }
+.portfolio:has(.route-intro) { padding-top: clamp(28px, 6vh, 56px); }
+.route-intro h2 {
+  font-size: clamp(1.45rem, 3.2vw, 2rem); line-height: 1.32;
+  letter-spacing: -.042em; font-weight: 720; overflow-wrap: anywhere;
+}
+.route-intro .record-link { margin-top: 9px; }
+.route-panels { display: flex; gap: 24px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
+.route-tab {
+  background: transparent; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  padding: 9px 1px 11px; font-size: .9rem; color: var(--muted);
+}
+.route-tab[aria-pressed=true] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 690; }
+.current-experiment {
+  background: var(--white); border: 1px solid var(--outline); border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.experiment-title {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  background: var(--tint); padding: 16px 21px; border-radius: 15px 15px 0 0;
+}
+.experiment-title .primary { flex: none; margin-top: 2px; }
+.current-label { color: var(--accent); font-size: .77rem; font-weight: 680; margin-bottom: 5px; }
+.experiment-title h3 { font-size: clamp(1.04rem, 2.4vw, 1.25rem); line-height: 1.45; font-weight: 690; }
+.current-experiment .experiment-rows { border-top: 0; margin: 0 21px; }
+.current-experiment .experiment-row { padding-block: 10px; grid-template-columns: 90px minmax(0, 1fr); }
+.current-experiment .update-actions { padding: 14px 21px 17px; }
+.current-experiment .experiment-original { margin-inline: 21px; }
+.route-timeline { margin-top: 24px; }
+.route-timeline h3 { font-size: 1.09rem; margin-bottom: 13px; letter-spacing: -.025em; }
+.route-weeks { margin: 0; padding: 0; list-style: none; }
+.route-week { position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 12px; padding-bottom: 17px; }
+.route-week:not(:last-child)::before { content: ""; position: absolute; top: 12px; bottom: -8px; left: 7px; width: 1px; background: var(--outline); }
+.week-marker {
+  position: relative; display: block; width: 9px; height: 9px; margin: 7px 0 0 3px;
+  background: var(--paper); border: 1px solid #77867d; border-radius: 50%;
+}
+.route-week.active .week-marker { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 0 3px var(--selection); }
+.week-heading { display: flex; align-items: baseline; gap: 9px; margin-bottom: 3px; }
+.week-heading h4 { font-size: .9rem; }
+.week-state { color: var(--muted); font-size: .73rem; }
+.route-week.active .week-state { color: var(--accent); font-weight: 650; }
+.route-week p { color: var(--soft); font-size: .87rem; line-height: 1.55; overflow-wrap: anywhere; }
+.route-week .week-condition { margin-top: 6px; color: var(--accent); }
+.record-link {
+  background: var(--tint); color: var(--accent); border: 1px solid transparent;
+  border-radius: 6px; padding: 4px 8px; font-size: .76rem; line-height: 1.35;
+}
+.record-link:hover:enabled { border-color: var(--outline); background: var(--selection); }
+.recorded-outcome { margin: 13px 21px 0; padding: 11px 13px; background: var(--paper); border-radius: 9px; }
+.recorded-outcome > .record-link { margin-bottom: 5px; }
+.result-facts .experiment-row, .current-experiment .result-facts .experiment-row {
+  padding: 3px 0; border: 0; grid-template-columns: 67px minmax(0, 1fr); gap: 8px; font-size: .83rem;
+}
+.result-facts dt { color: var(--accent); }
+.record-highlight { outline: 2px solid #718b7c; outline-offset: 5px; background: var(--tint); }
+.route-history, .route-full { color: var(--muted); margin-top: 12px; font-size: .82rem; }
+.route-history-row { display: flex; justify-content: space-between; gap: 9px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.route-history-row time { align-self: center; }
+.route-analysis { display: grid; gap: 12px; }
+.result-context { background: var(--tint); border-radius: 8px; padding: 8px 11px; }
+.analysis-block { border: 1px solid var(--line); border-radius: 12px; background: var(--white); padding: 16px 19px; }
+.analysis-block h3 { margin-bottom: 8px; font-size: 1rem; }
+.evidence-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .evidence-note { font-size: .89rem; color: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.58; }
 .strategy-approval .evidence-note { margin-bottom: 14px; }
 .record-filter-panel { margin: 0 0 12px; }
@@ -288,6 +348,10 @@ dialog .dialog-actions, .record-footer { display: flex; flex-wrap: wrap; justify
   main { grid-template-rows: 47px minmax(0,1fr) auto auto; }
   .welcome-view .feed { padding-top: 26px; }
   .page-header { flex-wrap: wrap; }
+  .experiment-title { padding-inline: 13px; flex-wrap: wrap; }
+  .current-experiment .experiment-rows, .recorded-outcome, .current-experiment .experiment-original { margin-inline: 13px; }
+  .current-experiment .update-actions { padding-inline: 13px; }
+  .current-experiment .experiment-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .record-row { grid-template-columns: 1fr auto; gap: 5px; }
   .record-text { grid-row: 2; grid-column: 1 / -1; }
 }

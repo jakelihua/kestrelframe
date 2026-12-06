@@ -40,6 +40,12 @@
 
 用虚构样例走了一轮：存入一条实验结果，收到 DeepSeek 的更新提案，对照前后动作，批准新版，再回档案核对结果与其原规划的关联。旧规划缺少新版摘要所需的标题时，仍展示原稿并允许继续记录实验结果。
 
+## v0.7 · 把一周实验接到 30 天路线
+
+试用时，想知道「后面怎么一点点做」仍要翻完整策略。本周动作移到首张卡，后续按周排列，并标出进入下一阶段需要的证据。方向分析可以下钻到具体档案条目。记录实验时先显示本轮要观察的信号，再分别保存自己的动作和对方的反应。过去的结果保留在它对应的规划下，保存一条结果只表示有记录，下一步仍需看结果并确认更新。
+
+用虚构案例检查了旧规划能生成路线、依据能跳到原始档案，以及新结果保存后未来阶段仍标为「待验证」。后续试用可观察两件事：用户能否在 30 秒内说出首个动作，以及一周后记录的是真实行为还是主观印象。
+
 ## English summary
 
 KestrelFrame began as a local agent harness with durable sessions, tool adapters, read-only delegation, and reviewed file edits. A desktop prototype made it possible to test the whole workflow with a real model. The project then centered on side hustles: record experiences, form evidence-backed strength hypotheses, run one small experiment, and bring the result back into the journal.
@@ -49,5 +55,7 @@ The first usability trial exposed an onboarding problem. The assistant asked fiv
 The weekly experiment now has a result action. It records what the user did and what the other person did, links those facts to the exact approved plan, and offers a new proposal for review. A live synthetic walkthrough checked that no reply triggered a reachability check rather than a market verdict.
 
 Feedback on the dashboard led to a three-entry desktop workspace and a single-column experiment. Planning evidence and run details open on demand. A live synthetic walkthrough saved a result, compared the proposed next action with the previous one, approved the update, and checked the original result in the journal.
+
+The next iteration made the recommended direction and first action visible together, with a four-week timeline below and journal links in the analysis. Saving a result preserves the action and what was observed. Later milestones still depend on the evidence.
 
 The first research-informed paired pilot improved concrete start cues and weekly budget coverage, but also invented a relationship between contact groups. The default stayed unchanged. The next experiment will focus on grounding and on whether people actually start and finish their experiments. The public fixtures are synthetic. [Protocol and results](../experiments/README.md)

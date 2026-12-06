@@ -35,7 +35,10 @@ export async function createSideHustle(root) {
         if (existing) return existing;
       }
       const experiment = result
-        ? { planHash: result.planHash, planRevision: result.current.revision, requestId: result.requestId }
+        ? {
+          planHash: result.planHash, planRevision: result.current.revision, requestId: result.requestId,
+          action: result.action, outcome: result.outcome,
+        }
         : undefined;
       const entry = {
         id: entries.length + 1, ...input, time: new Date().toISOString(), ...(experiment && { experiment }),
@@ -66,8 +69,9 @@ export async function createSideHustle(root) {
       }
       return store.withLock(workspaceWriteLock, async () => {
         const current = await strategy();
-        const text = '我实际做了什么：' + action.trim() + '\n对方实际做了什么：' + outcome.trim();
-        return saveEntry({ type: 'review', text }, { planHash, requestId, current });
+        const facts = { action: action.trim(), outcome: outcome.trim() };
+        const text = '我实际做了什么：' + facts.action + '\n对方实际做了什么：' + facts.outcome;
+        return saveEntry({ type: 'review', text }, { planHash, requestId, current, ...facts });
       });
     },
     async prompt({ brief = '' } = {}) {
@@ -98,6 +102,7 @@ export async function createSideHustle(root) {
         '优先给出可以立即行动的内容。整份规划尽量控制在 1500 个汉字以内，用短段落和条目，7 天实验的总工时不能超过用户给出的每周上限，不得倍增该上限。',
         '只需用 propose_file 提交一个文件 ' + strategyPath + '。第一行必须精确为 <!-- kestrelframe-journal:' + revision + ' -->。',
         '随后用 Markdown 写：## 优势画像、## 方向排序、## 7 天验证、## 30 天路线、## 下一次复盘。不要修改其它文件。',
+        '方向排序用编号；7 天验证明确写「实验目标」「第一步」「时间预算」「观察信号」「继续」；30 天路线按「第 1 周：…」逐周列出。未来步骤要说明需要先看到的证据，不能把未来结果写成已经发生。',
         ...(includesExperiment ? [
           '有些复盘记录关联到一版已批准规划。引用其 #编号，分别说明用户采取的行动、对方实际做出的反应，以及据此改变的下一步。',
           '如果实验结果是没人回复或无法确认邀请已被看到，结论是触达证据不足，不能判定需求不成立。下一步优先改变触达或确认有人看过，不因沉默扩大投入。',

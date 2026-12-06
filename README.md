@@ -83,7 +83,7 @@ The [experiment log](experiments/README.md) records the paired test protocol and
 
 ## Interface references
 
-The desktop workspace has three entries: **Explore**, **This Week**, and **Journal**. The experiment keeps the next action, budget, and observable signal in one column. Expand the planning evidence to trace a recommendation back to your journal. When new results change the plan, you can compare the previous and proposed action before approving the update. Earlier UI explorations drew on [Shadcn Admin](https://shadcn-admin.netlify.app/).
+The desktop workspace has three entries: **Explore**, **Side Hustle Route**, and **Journal**. The route opens with the recommended direction and a weekly experiment that gives you a first action, a budget, and a signal to observe. A four-week timeline shows suggested milestones and when to proceed. Open the analysis to see how your strengths, alternative directions, and review criteria trace back to journal records. Save your action and the observed result against the approved plan, then compare the proposed update with your previous action. Earlier UI explorations drew on [Shadcn Admin](https://shadcn-admin.netlify.app/).
 
 ## Workspace and privacy
 

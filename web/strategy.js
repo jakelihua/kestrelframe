@@ -35,20 +35,27 @@ export function experimentSummary(content) {
   if (!experiment) return null;
 
   const labels = {
-    title: /^(?:(?:本周|核心)?实验(?:目标|问题|假设)?|唯一假设|要验证的假设|证伪的假设|要证伪的核心假设)$/,
+    title: /^(?:(?:本周|核心)?实验(?:目标|问题|假设)?|只验一件事|只验证一件事|唯一假设|要验证的假设|证伪的假设|要证伪的核心假设)$/,
     budget: /^(?:时间与成本|时间预算|工时预算|工时|总工时|总时间|(?:最大)?可承受(?:投入|损失)?|预算|上限|时间)(?:\s*[（(][^)）]*[)）])?$/,
     action: /^(?:先做什么|下一步|第一步|第一件事|立即触发(?:的动作)?|触发点(?:与动作)?|动作|交付物|实验单)(?:\s*[（(][^)）]*[)）])?$/,
-    signal: /^(?:观察什么|观察信号|行为信号|成功信号|指标|验证指标|继续条件)(?:\s*[（(][^)）]*[)）])?$/,
+    signal: /^(?:观察什么|观察信号|行为信号|成功信号|指标|验证指标)(?:\s*[（(][^)）]*[)）])?$/,
+    channel: /^(?:渠道|验证渠道|触达方式)$/,
+    condition: /^(?:继续|进入下一阶段|继续条件)$/,
   };
   const result = { text: experiment.text };
   let awaiting;
-  for (const line of experiment.text.split('\n')) {
+  let explicitAction = false;
+  for (const line of proseLines(experiment.text)) {
     const listItem = /^\s*(?:[-*+]\s+|\d+[.)、]\s*)/.test(line);
     const clean = line.trim().replace(/^(?:[-*+]\s+|\d+[.)、]\s*)/, '').replace(/\*\*/g, '').trim();
     if (!clean) continue;
     const pair = /^([^：:]{1,31})[：:]\s*(.*)$/.exec(clean);
     if (pair) {
       const key = Object.keys(labels).find((name) => labels[name].test(pair[1].trim()));
+      if (key === 'action' && /^(?:第一步|下一步|先做什么)/.test(pair[1]) && pair[2] && !explicitAction) {
+        result.action = pair[2];
+        explicitAction = true;
+      }
       awaiting = key && !result[key] && !pair[2] ? key : undefined;
       if (key && pair[2] && !result[key]) result[key] = pair[2];
       continue;
@@ -57,4 +64,43 @@ export function experimentSummary(content) {
     awaiting = undefined;
   }
   return result;
+}
+
+export function actionRoute(content) {
+  const sections = Object.fromEntries(strategySections(content).map(({ id, text }) => [id, text]));
+  const ranked = /^(?:#{3,6}\s+)?(?:[-*+]\s+)?\*{0,2}1[.、)．）]\s*(.+?)\*{0,2}\s*$/m.exec(proseLines(sections.options || '').join('\n'));
+  const direction = ranked?.[1].replace(/\*\*/g, '').trim();
+  const weeks = [];
+  for (const line of proseLines(sections.roadmap || '')) {
+    const match = /^(?:[-*+]\s+)?(?:#{3,6}\s+)?第\s*([一二三四1-4])\s*周\s*[：:]\s*(.+)$/.exec(line.trim().replace(/\*\*/g, ''));
+    if (!match) continue;
+    const week = Number(match[1]) || '一二三四'.indexOf(match[1]) + 1;
+    if (!weeks.some((item) => item.week === week)) weeks.push({ week, text: match[2] });
+  }
+  weeks.sort((a, b) => a.week - b.week);
+  return { direction, weeks, sections };
+}
+
+function proseLines(text) {
+  let fenced = false;
+  return text.split('\n').filter((line) => {
+    if (/^\s*```/.test(line)) {
+      fenced = !fenced;
+      return false;
+    }
+    return !fenced;
+  });
+}
+
+export function citedRecords(text) {
+  return [...new Set(Array.from(proseLines(text).join('\n').matchAll(/(?:^|[^#])#(\d+)/g), (match) => Number(match[1])))];
+}
+
+export function resultFacts(entry) {
+  if (entry.experiment?.action && entry.experiment?.outcome) {
+    const { action, outcome } = entry.experiment;
+    return { action, outcome };
+  }
+  const match = /^我实际做了什么：([\s\S]+?)\n对方实际做了什么：([\s\S]+)$/.exec(entry.text);
+  return match ? { action: match[1], outcome: match[2] } : null;
 }
