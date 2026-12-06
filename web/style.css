@@ -211,6 +211,62 @@ summary { width: max-content; max-width: 100%; }
   padding: 9px 1px 11px; font-size: .9rem; color: var(--muted);
 }
 .route-tab[aria-pressed=true] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 690; }
+.activity-panel {
+  margin-top: 18px; padding: clamp(13px, 2.5vw, 22px); background: var(--white);
+  border: 1px solid var(--line); border-radius: 16px;
+}
+.activity-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.activity-header h3 { font-size: 1.15rem; letter-spacing: -.025em; }
+.activity-header p { margin-top: 3px; }
+.activity-controls { display: flex; gap: 5px; align-items: center; }
+.activity-pager {
+  width: 34px; height: 34px; border: 1px solid var(--line); background: var(--white);
+  color: var(--accent); border-radius: 8px; font: 1.2rem/1 sans-serif;
+}
+.activity-pager:hover:enabled { background: var(--tint); }
+.activity-chart {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px;
+  margin-block: 13px 9px; position: relative;
+}
+.activity-chart::before {
+  content: ""; position: absolute; inset: 0 0 28px;
+  background: repeating-linear-gradient(to top, var(--line) 0 1px, transparent 1px 25%);
+  pointer-events: none;
+}
+.activity-day {
+  display: grid; grid-template-rows: 132px 28px; justify-items: center;
+  padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--soft);
+  font-variant-numeric: tabular-nums; position: relative;
+}
+.activity-day:hover, .activity-day[aria-pressed=true] { background: #e6eee6b3; }
+.activity-column { display: flex; align-items: flex-end; width: 65%; max-width: 30px; height: 100%; }
+.activity-date { align-self: center; font-size: .72rem; white-space: nowrap; letter-spacing: -.02em; }
+.activity-day[aria-pressed=true] .activity-date { color: var(--accent); font-weight: 700; }
+.activity-marks {
+  position: relative; display: flex; flex-direction: column-reverse; width: 100%;
+  border-radius: 6px 6px 2px 2px; background: #dce4da; transform-origin: bottom;
+}
+.activity-segment { background: var(--mark); min-height: 0; flex-basis: 0; }
+.activity-segment:last-child { border-radius: 6px 6px 0 0; }
+.activity-count { position: absolute; bottom: 100%; left: 0; width: 100%; margin-bottom: 4px; font-size: .75rem; color: var(--ink); }
+.activity-legend { display: flex; gap: 7px 13px; flex-wrap: wrap; }
+.activity-key { display: inline-flex; align-items: center; gap: 5px; font-size: .74rem; color: var(--soft); }
+.activity-key::before { content: ""; width: 8px; height: 8px; background: var(--mark); border-radius: 2px; flex: none; }
+.activity-panel { --result: #2c5950; --experience: #72966a; --feedback: #cb9946; --idea: #8292ad; --review: #927ca6; }
+.activity-panel [data-type=result] { --mark: var(--result); }
+.activity-panel [data-type=experience] { --mark: var(--experience); }
+.activity-panel [data-type=feedback] { --mark: var(--feedback); }
+.activity-panel [data-type=idea] { --mark: var(--idea); }
+.activity-panel [data-type=review] { --mark: var(--review); }
+.activity-detail { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.activity-detail h4 { font-size: .86rem; margin-bottom: 7px; }
+.activity-record { padding: 9px 11px; border-radius: 9px; background: var(--paper); margin-top: 7px; }
+.activity-record-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .activity-day { transition: background-color .18s ease; }
+  .activity-added { animation: activity-grow .42s cubic-bezier(.2, .65, .35, 1) both; }
+  @keyframes activity-grow { from { transform: scaleY(.12); } }
+}
 .current-experiment {
   background: var(--white); border: 1px solid var(--outline); border-radius: 16px;
   overflow-wrap: anywhere;
@@ -360,6 +416,7 @@ dialog .dialog-actions, .record-footer { display: flex; flex-wrap: wrap; justify
   main { grid-template-rows: 47px minmax(0,1fr) auto auto; }
   .welcome-view .feed { padding-top: 26px; }
   .page-header { flex-wrap: wrap; }
+  .activity-day { grid-template-rows: 104px 28px; }
   .route-intro { min-height: 124px; padding: 14px 15px; }
   .route-intro-copy { width: 79%; }
   .route-art { width: 72%; mask-image: linear-gradient(to right, transparent, #000 84%); }

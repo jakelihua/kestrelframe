@@ -57,6 +57,12 @@ Use case: illustration-story. Create a premium square landscape illustration ass
 
 </details>
 
+## v0.8 · 把副业记录变成可回看的图
+
+路线增加了「记录图」。按实际日期和类型显示经历、反馈与实验结果，点一天就能看当日内容或跳回档案。保存一个结果后，图会切回最近七天，高亮新增记录所在的日期。柱高显示记录条数，复盘时仍要回看具体行动和观察结果。
+
+用虚构样例核对了两种记录落在同一天、翻看早一周、保存后当天从零变成一条，以及从图跳回新增档案。
+
 ## English summary
 
 KestrelFrame began as a local agent harness with durable sessions, tool adapters, read-only delegation, and reviewed file edits. A desktop prototype made it possible to test the whole workflow with a real model. The project then centered on side hustles: record experiences, form evidence-backed strength hypotheses, run one small experiment, and bring the result back into the journal.

@@ -14,6 +14,8 @@ const captureDialog = byId('capture-dialog');
 const resultDialog = byId('result-dialog');
 const categories = { idea: '点子', experience: '经验', feedback: '反馈', review: '复盘' };
 const entryDate = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', year: 'numeric' });
+const chartDate = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', timeZone: 'UTC' });
+const activityTypes = { experience: '经历', feedback: '反馈', result: '实验结果', idea: '点子', review: '复盘' };
 const labels = {
   completed: '已完成', waiting_approval: '等待审批', running: '执行中',
   model_error: '模型请求失败', step_limit: '达到步数上限',
@@ -45,6 +47,9 @@ let modelConnected = false;
 let recordFilter = 'all';
 let recordHighlight;
 let routePanel = 'steps';
+let activityWeeksBack = 0;
+let activitySelected;
+let activityNewId;
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -696,6 +701,113 @@ function routeCover(title, caption) {
   return header;
 }
 
+function calendarDay(value) {
+  const date = new Date(value);
+  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+}
+
+function activityView(strategy) {
+  const dates = new Map();
+  const today = calendarDay(Date.now());
+  let earliest = today;
+  for (const entry of dossier.entries) {
+    const day = calendarDay(entry.time);
+    earliest = Math.min(earliest, day);
+    if (!dates.has(day)) dates.set(day, []);
+    dates.get(day).push(entry);
+  }
+  const last = today - activityWeeksBack * 7;
+  const days = Array.from({ length: 7 }, (_, index) => last - 6 + index);
+  const peak = Math.max(1, ...days.map((day) => dates.get(day)?.length || 0));
+  const total = days.reduce((count, day) => count + (dates.get(day)?.length || 0), 0);
+  if (!days.includes(activitySelected)) activitySelected = days.findLast((day) => dates.has(day)) ?? last;
+  const label = (day) => chartDate.format(day * 86400000);
+
+  const panel = element('section', 'activity-panel');
+  const header = element('header', 'activity-header');
+  const title = element('div');
+  title.append(element('h3', '', '验证记录'), element('p', 'muted', label(days[0]) + ' – ' + label(last) + ' · ' + total + ' 条记录'));
+  const controls = element('div', 'activity-controls');
+  for (const [offset, name, arrow] of [[1, '更早 7 天', '‹'], [-1, '较新 7 天', '›']]) {
+    const control = button(arrow, 'activity-pager', () => {
+      activityWeeksBack += offset;
+      renderPortfolio();
+      const next = portfolio.querySelector('.activity-pager:not(:disabled)[data-offset="' + offset + '"]')
+        || portfolio.querySelector('.activity-pager:not(:disabled)');
+      next?.focus({ preventScroll: true });
+    });
+    control.setAttribute('aria-label', name);
+    control.title = name;
+    control.dataset.offset = offset;
+    control.disabled = busy || (offset === 1 ? earliest >= days[0] : activityWeeksBack === 0);
+    controls.append(control);
+  }
+  if (strategy?.hash) controls.append(button('记结果', 'secondary', () => openResult(strategy)));
+  header.append(title, controls);
+  const chart = element('div', 'activity-chart');
+  chart.setAttribute('role', 'group');
+  chart.setAttribute('aria-label', '每日记录数量，选择一天查看详情');
+  const legend = element('div', 'activity-legend');
+  legend.setAttribute('aria-label', '图例');
+  for (const [type, name] of Object.entries(activityTypes)) {
+    const key = element('span', 'activity-key', name);
+    key.dataset.type = type;
+    legend.append(key);
+  }
+  const details = element('div', 'activity-detail');
+  details.setAttribute('aria-live', 'polite');
+  function showDay(day) {
+    activitySelected = day;
+    for (const control of chart.children) control.setAttribute('aria-pressed', String(Number(control.dataset.day) === day));
+    const entries = dates.get(day) || [];
+    details.replaceChildren(element('h4', '', label(day) + ' · ' + entries.length + ' 条记录'));
+    if (!entries.length) details.append(element('p', 'muted', '这一天没有记录。'));
+    for (const entry of entries.slice().reverse()) {
+      const item = element('article', 'activity-record');
+      const type = entry.experiment ? 'result' : entry.type;
+      const metadata = element('div', 'activity-record-meta');
+      const key = element('span', 'activity-key', activityTypes[type]);
+      key.dataset.type = type;
+      metadata.append(key, recordLink(entry));
+      item.append(metadata);
+      const facts = entry.experiment && resultFacts(entry);
+      item.append(facts ? resultBreakdown(facts) : element('p', 'evidence-note', entry.text));
+      details.append(item);
+    }
+  }
+  for (const day of days) {
+    const entries = dates.get(day) || [];
+    const counts = Object.fromEntries(Object.keys(activityTypes).map((type) => [type, 0]));
+    for (const entry of entries) counts[entry.experiment ? 'result' : entry.type]++;
+    const control = button('', 'activity-day', () => showDay(day));
+    control.dataset.day = day;
+    const breakdown = Object.entries(counts).filter(([, count]) => count)
+      .map(([type, count]) => activityTypes[type] + ' ' + count + ' 条');
+    control.setAttribute('aria-label', [label(day) + '，' + entries.length + ' 条记录', ...breakdown].join('，'));
+    const column = element('span', 'activity-column');
+    const marks = element('span', 'activity-marks');
+    marks.style.height = (entries.length ? 80 * entries.length / peak : 3) + '%';
+    if (entries.some(({ id }) => id === activityNewId)) marks.classList.add('activity-added');
+    if (entries.length) {
+      marks.append(element('span', 'activity-count', String(entries.length)));
+      for (const [type, count] of Object.entries(counts)) {
+        if (!count) continue;
+        const segment = element('span', 'activity-segment');
+        segment.dataset.type = type;
+        segment.style.flexGrow = count;
+        marks.append(segment);
+      }
+    }
+    column.append(marks);
+    control.append(column, element('span', 'activity-date', label(day)));
+    chart.append(control);
+  }
+  showDay(activitySelected);
+  activityNewId = undefined;
+  panel.append(header, chart, legend, details);
+  return panel;
+}
+
 function renderPortfolio() {
   const strategy = dossier.strategy;
   const revision = strategy?.revision || 0;
@@ -713,6 +825,7 @@ function renderPortfolio() {
       : '从一件你帮别人做成的小事开始。'));
     portfolio.replaceChildren(intro, action);
     if (dossier.entries.length && !modelConnected) portfolio.append(element('p', 'muted', '连接模型后即可生成实验。'));
+    if (dossier.entries.length) portfolio.append(activityView());
     return;
   }
 
@@ -721,7 +834,7 @@ function renderPortfolio() {
   const intro = routeCover(direction || '我的行动路线', source && recordLink(source, '基于记录 #' + source.id));
   const panels = element('nav', 'route-panels');
   panels.setAttribute('aria-label', '副业路线视图');
-  for (const [key, label] of [['steps', '行动路线'], ['analysis', '方向分析']]) {
+  for (const [key, label] of [['steps', '行动路线'], ['analysis', '方向分析'], ['activity', '记录图']]) {
     const tab = button(label, 'route-tab', () => {
       routePanel = key;
       renderPortfolio();
@@ -731,6 +844,10 @@ function renderPortfolio() {
     panels.append(tab);
   }
   portfolio.replaceChildren(intro, panels);
+  if (routePanel === 'activity') {
+    portfolio.append(activityView(strategy));
+    return;
+  }
   if (routePanel === 'analysis') {
     portfolio.append(analysisView(sections, strategy.revision), fullPlan(strategy));
     return;
@@ -943,13 +1060,16 @@ byId('result-form').addEventListener('submit', async (event) => {
   control.disabled = true;
   feedback.hidden = true;
   try {
-    await request('/api/side-hustle/result', {
+    const result = await request('/api/side-hustle/result', {
       ...resultSubmission, action: byId('result-action').value, outcome: byId('result-outcome').value,
     });
     await loadPortfolio();
+    activityWeeksBack = 0;
+    activitySelected = calendarDay(result.time);
+    activityNewId = result.id;
     resultDialog.close();
     render();
-    portfolio.querySelector('.current-experiment .primary, .update-actions .secondary')?.focus();
+    portfolio.querySelector('.current-experiment .primary, .update-actions .secondary, .activity-day[aria-pressed=true]')?.focus();
   } catch (error) {
     feedback.textContent = error.message;
     feedback.hidden = false;
