@@ -4,7 +4,7 @@
 
 [English](README.md) · [制作日志](docs/build-log.md) · [MIT 许可证](LICENSE)
 
-[**下载 macOS 客户端（v0.8.0）**](https://github.com/jakelihua/local-harness/releases/download/v0.8.0/KestrelFrame-v0.8.0-macOS-arm64.zip) · [体验离线 HTML 演示](https://github.com/jakelihua/local-harness/releases/download/v0.8.0/KestrelFrame-Activity-Mock.html) · [版本说明](https://github.com/jakelihua/local-harness/releases/tag/v0.8.0)
+[**下载 macOS 客户端（v0.8.0）**](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.0/KestrelFrame-v0.8.0-macOS-arm64.zip) · [体验离线 HTML 演示](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.0/KestrelFrame-Activity-Mock.html) · [版本说明](https://github.com/jakelihua/kestrelframe/releases/tag/v0.8.0)
 
 ![KestrelFrame 副业路线与动态记录图，使用虚构数据](docs/activity-preview.jpg)
 
@@ -36,12 +36,12 @@ KestrelFrame 是一个开源副业助手。它用本地档案积累你的点子�
 
 ### macOS 客户端
 
-Apple Silicon Mac（macOS 13+）可直接下载 ZIP，解压后打开 KestrelFrame。客户端需要 Node.js 22+。离线 HTML 演示可直接用浏览器打开，使用虚构数据，刷新后重置。[下载 macOS ZIP](https://github.com/jakelihua/local-harness/releases/download/v0.8.0/KestrelFrame-v0.8.0-macOS-arm64.zip) · [下载离线演示](https://github.com/jakelihua/local-harness/releases/download/v0.8.0/KestrelFrame-Activity-Mock.html)
+Apple Silicon Mac（macOS 13+）可直接下载 ZIP，解压后打开 KestrelFrame。客户端需要 Node.js 22+。离线 HTML 演示可直接用浏览器打开，使用虚构数据，刷新后重置。[下载 macOS ZIP](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.0/KestrelFrame-v0.8.0-macOS-arm64.zip) · [下载离线演示](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.0/KestrelFrame-Activity-Mock.html)
 
 如果要从源码构建，另需 macOS Command Line Tools。
 
 ```sh
-git clone https://github.com/jakelihua/local-harness.git kestrelframe
+git clone https://github.com/jakelihua/kestrelframe.git
 cd kestrelframe
 sh desktop/build.sh "$PWD/KestrelFrame.app"
 open "$PWD/KestrelFrame.app"

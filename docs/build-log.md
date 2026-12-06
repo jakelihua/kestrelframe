@@ -6,13 +6,13 @@
 
 ## 从 Harness 到副业助手
 
-**v0.1 · 先把 Agent 执行跑通。** 最早的 Local Harness 是 Node.js CLI 和 JavaScript SDK，先实现模型适配、工具注册、会话续跑、只读子代理和文件审批。DeepSeek Harness 提供了扩展接口的参考，Deep Agents 提供了任务计划和隔离委派的参考，OpenCode 提供了工具权限与审批的参考。这里最重要的工程决定是把模型的提议、用户的决定和实际写入分别记录。模型可以帮人推进任务，用户可以看到发生了什么。 [初始提交](https://github.com/jakelihua/local-harness/commit/9b6bc8765d7fe6e3cbd2adb3bce00cf4b9d3b85f)
+**v0.1 · 先把 Agent 执行跑通。** 最早的 Local Harness 是 Node.js CLI 和 JavaScript SDK，先实现模型适配、工具注册、会话续跑、只读子代理和文件审批。DeepSeek Harness 提供了扩展接口的参考，Deep Agents 提供了任务计划和隔离委派的参考，OpenCode 提供了工具权限与审批的参考。这里最重要的工程决定是把模型的提议、用户的决定和实际写入分别记录。模型可以帮人推进任务，用户可以看到发生了什么。 [初始提交](https://github.com/jakelihua/kestrelframe/commit/9b6bc8765d7fe6e3cbd2adb3bce00cf4b9d3b85f)
 
 **桌面原型 · 让第一次使用发生在窗口里。** CLI 的执行轨迹和批准命令被搬进网页工作台，随后做成 AppKit 和 WebKit 的 macOS 窗口。真实 DeepSeek 联调时，发现待执行工具队列和历史消息共用了同一个数组。消费队列时连历史工具调用也被清掉，服务商无法把工具结果和调用配对。修复后用自动测试固定了调用 ID 的对应关系，再跑通真实文件审批。这个问题影响了后来做功能的顺序：先验证用户看得见的完整流程，再打包。
 
-**v0.3 · 产品中心改为副业。** 通用工作台可以处理项目文件，但缺少一条跨会话的成长线。我们把主流程换成「记录经历 → 找行为证据 → 提议本周实验 → 记录结果」。档案给点子、经验、反馈和复盘编号，使优势画像和规划判断能指回原始记录。规划区把本周实验放在前面，后续方向、长期路线和原稿仍可展开。布局参考 Shadcn Admin、Radix Tabs 和 Tremor，卡片只展示已有记录和当前规划覆盖情况。 [副业档案上线](https://github.com/jakelihua/local-harness/commit/97c9369c564cc51e0e68b7f92e58cc005164f8ca) · [仪表盘迭代](https://github.com/jakelihua/local-harness/commit/b8d9157784e43a4941e1b64884055ad9b6cc6127)
+**v0.3 · 产品中心改为副业。** 通用工作台可以处理项目文件，但缺少一条跨会话的成长线。我们把主流程换成「记录经历 → 找行为证据 → 提议本周实验 → 记录结果」。档案给点子、经验、反馈和复盘编号，使优势画像和规划判断能指回原始记录。规划区把本周实验放在前面，后续方向、长期路线和原稿仍可展开。布局参考 Shadcn Admin、Radix Tabs 和 Tremor，卡片只展示已有记录和当前规划覆盖情况。 [副业档案上线](https://github.com/jakelihua/kestrelframe/commit/97c9369c564cc51e0e68b7f92e58cc005164f8ca) · [仪表盘迭代](https://github.com/jakelihua/kestrelframe/commit/b8d9157784e43a4941e1b64884055ad9b6cc6127)
 
-**v0.4 · 把首次体验改成一个问题。** 用虚构案例试用时，助手能把「我好像擅长讲清复杂的事」拆成待验证的优势和三小时实验。摩擦在第一轮：旧首页像开发工具，助手一次问了五个问题。新版先问最近哪件事别人反复找你帮忙，用户讲完即可预览并自愿存档。批准策略文件后直接回到本周实验，高级工作区工具放进「更多工具」。用真实 DeepSeek 跑过从访谈、存档到审批的完整流程。这验证了产品操作路径，实际用户是否更容易迈出第一步仍待观察。 [首次体验迭代](https://github.com/jakelihua/local-harness/commit/9f88a77c15829b5a1f8368f5daa47c10d36ea055)
+**v0.4 · 把首次体验改成一个问题。** 用虚构案例试用时，助手能把「我好像擅长讲清复杂的事」拆成待验证的优势和三小时实验。摩擦在第一轮：旧首页像开发工具，助手一次问了五个问题。新版先问最近哪件事别人反复找你帮忙，用户讲完即可预览并自愿存档。批准策略文件后直接回到本周实验，高级工作区工具放进「更多工具」。用真实 DeepSeek 跑过从访谈、存档到审批的完整流程。这验证了产品操作路径，实际用户是否更容易迈出第一步仍待观察。 [首次体验迭代](https://github.com/jakelihua/kestrelframe/commit/9f88a77c15829b5a1f8368f5daa47c10d36ea055)
 
 ## 三个决定会继续约束设计
 
