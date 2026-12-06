@@ -38,13 +38,14 @@ for (const [path, name, type] of [
   ['/diff.js', 'diff.js', 'text/javascript'],
   ['/strategy.js', 'strategy.js', 'text/javascript'],
   ['/style.css', 'style.css', 'text/css'],
+  ['/route-landscape.jpg', 'route-landscape.jpg', 'image/jpeg'],
 ]) {
   assets.set(path, { url: new URL('../web/' + name, import.meta.url), type });
 }
 
 function responseHeaders(contentType) {
   return {
-    'Content-Type': contentType + '; charset=utf-8',
+    'Content-Type': contentType.startsWith('image/') ? contentType : contentType + '; charset=utf-8',
     'Cache-Control': 'no-store',
     'Content-Security-Policy': "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
     'X-Content-Type-Options': 'nosniff',

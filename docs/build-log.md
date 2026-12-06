@@ -46,6 +46,17 @@
 
 用虚构案例检查了旧规划能生成路线、依据能跳到原始档案，以及新结果保存后未来阶段仍标为「待验证」。后续试用可观察两件事：用户能否在 30 秒内说出首个动作，以及一周后记录的是真实行为还是主观印象。
 
+## v0.7.1 · 给副业路线加上插画
+
+根据试用反馈，用 ImageGen 做了一张原创山路插画。把它放在路线首屏的标题卡里，远景集中在右边，左边给推荐方向和档案来源留出空间。「本周实验」和主操作按钮仍在首屏。插画作为本地资源随客户端一起打包。
+
+<details>
+<summary>插画生成提示词</summary>
+
+Use case: illustration-story. Create a premium square landscape illustration asset for the right side of a refined, minimalist side-project planning app. Layered sage and pine-green hills, a small quiet amber sun, and an ivory footpath curving into the distance from foreground to mid-right. Contemporary editorial illustration with subtle paper grain and softly cut layered shapes, with a restrained palette of forest green, eucalyptus, ivory, and muted gold. Strong clear silhouettes and ample space. The right half carries the scenic detail. The far left edge is mostly warm pale ivory sky so the image can blend softly into an adjoining cream interface. Design the composition to retain impact when cropped to a wide 2:1 panel. The subject is a journey with a visible first bend and more hills beyond. No people, text, numbers, UI, logo, border or watermark. Output the illustration only.
+
+</details>
+
 ## English summary
 
 KestrelFrame began as a local agent harness with durable sessions, tool adapters, read-only delegation, and reviewed file edits. A desktop prototype made it possible to test the whole workflow with a real model. The project then centered on side hustles: record experiences, form evidence-backed strength hypotheses, run one small experiment, and bring the result back into the journal.

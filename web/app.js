@@ -684,6 +684,18 @@ function routeHistory(records) {
   return history;
 }
 
+function routeCover(title, caption) {
+  const header = element('header', 'route-intro');
+  const art = element('img', 'route-art');
+  art.src = '/route-landscape.jpg';
+  art.alt = '';
+  const copy = element('div', 'route-intro-copy');
+  copy.append(element('h2', '', title));
+  if (caption) copy.append(caption);
+  header.append(art, copy);
+  return header;
+}
+
 function renderPortfolio() {
   const strategy = dossier.strategy;
   const revision = strategy?.revision || 0;
@@ -691,28 +703,22 @@ function renderPortfolio() {
   const recorded = strategy?.hash && dossier.entries.findLast((entry) => entry.experiment?.planHash === strategy.hash);
   const hasResults = newer.some((entry) => entry.experiment);
   const summary = strategy?.content && experimentSummary(strategy.content);
-  const header = element('header', 'page-header');
-  const copy = element('div');
-  copy.append(element('h2', '', summary?.title || '本周实验'));
-  if (!strategy) copy.append(element('p', 'subhead', dossier.entries.length
-    ? '用档案里的真实经历，生成一个本周能完成的验证。'
-    : '先聊一个真实例子，存进档案后就可以生成实验。'));
-  header.append(copy);
   const update = button(hasResults ? '根据结果更新' : strategy ? '更新规划' : '生成实验', 'primary', () => perform(generateStrategy));
   update.disabled = busy || !dossier.entries.length || !modelConnected;
 
   if (!strategy?.content) {
     const action = dossier.entries.length ? update : button('聊一个例子', 'primary', () => beginChat('coach'));
-    portfolio.replaceChildren(header, action);
+    const intro = routeCover('找到你的副业方向', element('p', 'subhead', dossier.entries.length
+      ? '从档案里的经历出发，做一个本周能完成的验证。'
+      : '从一件你帮别人做成的小事开始。'));
+    portfolio.replaceChildren(intro, action);
     if (dossier.entries.length && !modelConnected) portfolio.append(element('p', 'muted', '连接模型后即可生成实验。'));
     return;
   }
 
   const { direction, weeks, sections } = actionRoute(strategy.content);
-  const intro = element('header', 'route-intro');
-  intro.append(element('h2', '', direction || '我的行动路线'));
   const source = dossier.entries.find(({ id }) => id === strategy.revision);
-  if (source) intro.append(recordLink(source, '基于记录 #' + source.id));
+  const intro = routeCover(direction || '我的行动路线', source && recordLink(source, '基于记录 #' + source.id));
   const panels = element('nav', 'route-panels');
   panels.setAttribute('aria-label', '副业路线视图');
   for (const [key, label] of [['steps', '行动路线'], ['analysis', '方向分析']]) {
