@@ -2,7 +2,7 @@
 
 **Build your side hustle from evidence, one small experiment at a time.**
 
-[简体中文](README.zh-CN.md) · [MIT License](LICENSE)
+[简体中文](README.zh-CN.md) · [Build log](docs/build-log.md#english-summary) · [MIT License](LICENSE)
 
 Good side-hustle ideas rarely arrive as a complete business plan. They show up as the task people keep asking you to do, a workaround you built one evening, a skill you use without thinking, or a small test that taught you what customers actually care about. KestrelFrame helps you capture those signals, spot patterns across them, and turn a promising direction into something you can test this week.
 

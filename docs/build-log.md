@@ -1,0 +1,39 @@
+# KestrelFrame 制作日志
+
+[English summary](#english-summary) · [项目首页](../README.zh-CN.md) · [实验日志](../experiments/README.md)
+
+这份日志记产品怎么从一个 Agent 运行时，变成一个能陪用户发现和验证副业方向的桌面助手。版本说明交付了什么，这里主要记为什么做、试出来什么，以及哪些想法还没有证据。
+
+## 从 Harness 到副业助手
+
+**v0.1 · 先把 Agent 执行跑通。** 最早的 Local Harness 是 Node.js CLI 和 JavaScript SDK，先实现模型适配、工具注册、会话续跑、只读子代理和文件审批。DeepSeek Harness 提供了扩展接口的参考，Deep Agents 提供了任务计划和隔离委派的参考，OpenCode 提供了工具权限与审批的参考。这里最重要的工程决定是把模型的提议、用户的决定和实际写入分别记录。模型可以帮人推进任务，用户可以看到发生了什么。 [初始提交](https://github.com/jakelihua/local-harness/commit/9b6bc8765d7fe6e3cbd2adb3bce00cf4b9d3b85f)
+
+**桌面原型 · 让第一次使用发生在窗口里。** CLI 的执行轨迹和批准命令被搬进网页工作台，随后做成 AppKit 和 WebKit 的 macOS 窗口。真实 DeepSeek 联调时，发现待执行工具队列和历史消息共用了同一个数组。消费队列时连历史工具调用也被清掉，服务商无法把工具结果和调用配对。修复后用自动测试固定了调用 ID 的对应关系，再跑通真实文件审批。这个问题影响了后来做功能的顺序：先验证用户看得见的完整流程，再打包。
+
+**v0.3 · 产品中心改为副业。** 通用工作台可以处理项目文件，但缺少一条跨会话的成长线。我们把主流程换成「记录经历 → 找行为证据 → 提议本周实验 → 记录结果」。档案给点子、经验、反馈和复盘编号，使优势画像和规划判断能指回原始记录。规划区把本周实验放在前面，后续方向、长期路线和原稿仍可展开。布局参考 Shadcn Admin、Radix Tabs 和 Tremor，卡片只展示已有记录和当前规划覆盖情况。 [副业档案上线](https://github.com/jakelihua/local-harness/commit/97c9369c564cc51e0e68b7f92e58cc005164f8ca) · [仪表盘迭代](https://github.com/jakelihua/local-harness/commit/b8d9157784e43a4941e1b64884055ad9b6cc6127)
+
+**v0.4 · 把首次体验改成一个问题。** 用虚构案例试用时，助手能把「我好像擅长讲清复杂的事」拆成待验证的优势和三小时实验。摩擦在第一轮：旧首页像开发工具，助手一次问了五个问题。新版先问最近哪件事别人反复找你帮忙，用户讲完即可预览并自愿存档。批准策略文件后直接回到本周实验，高级工作区工具放进「更多工具」。用真实 DeepSeek 跑过从访谈、存档到审批的完整流程。这验证了产品操作路径，实际用户是否更容易迈出第一步仍待观察。 [首次体验迭代](https://github.com/jakelihua/local-harness/commit/9f88a77c15829b5a1f8368f5daa47c10d36ea055)
+
+## 三个决定会继续约束设计
+
+| 决定 | 为什么 |
+| --- | --- |
+| **优势要有出处** | 别人主动来问、试用、复用和付费属于不同的证据。一次经历可以提示方向，后续记录才能逐步修正判断。 |
+| **优先展示一个能做完的小实验** | 用户常常只有几小时。让他先看到这一周要做的事、预计花多久、什么结果值得继续。研究依据、历史判断和技术细节放在对应层级。 |
+| **个人资料由用户显式积累** | 聊天内容可以经过确认转成档案。生成规划时会把近期档案和上一版的部分内容交给模型，批准后才写入工作区。公开测试使用虚构数据。 |
+
+## 第 001 轮实验改变了什么
+
+2026 年 12 月 6 日，以效果推理、创业随机试验及其复现、执行意图元分析为依据，给现有规划提示词设计了一个候选补充。用同一 DeepSeek 模型跑了 6 组虚构案例，两版各生成 6 份规划。候选版更常写清如何启动（0/6 → 3/6）和每周投入（1/6 → 3/6），但有一份擅自认定两组联系人重合，也有输出假定了用户未确认的工作时段。
+
+因此保留现有默认规划。下一版先验证能否区分已确认与未确认的联系人、可用时间和触达结果，再考虑加入更多结构。实际用户验证应单独观察：能否在 48 小时内开始，能否一周后带回可复盘的结果，以及哪里放弃了。 [实验方案和计分](../experiments/README.md) · [十二份原始输出](../experiments/001-results.json)
+
+后续日志每次记四件事：**看到了什么 → 改了什么 → 怎么验证 → 保留还是撤回**。可以从这里追到对应的代码、实验或版本。
+
+## English summary
+
+KestrelFrame began as a local agent harness with durable sessions, tool adapters, read-only delegation, and reviewed file edits. A desktop prototype made it possible to test the whole workflow with a real model. The project then centered on side hustles: record experiences, form evidence-backed strength hypotheses, run one small experiment, and bring the result back into the journal.
+
+The first usability trial exposed an onboarding problem. The assistant asked five questions at once and the interface still resembled a general developer tool. The revised flow starts with a single example, lets the user review what to save, and returns to the weekly experiment after plan approval.
+
+The first research-informed paired pilot improved concrete start cues and weekly budget coverage, but also invented a relationship between contact groups. The default stayed unchanged. The next experiment will focus on grounding and on whether people actually start and finish their experiments. The public fixtures are synthetic. [Protocol and results](../experiments/README.md)
