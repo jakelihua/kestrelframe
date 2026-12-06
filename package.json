@@ -1,6 +1,6 @@
 {
   "name": "kestrelframe",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Local agent runtime with resumable sessions and reviewed workspace edits",
   "type": "module",
   "license": "MIT",

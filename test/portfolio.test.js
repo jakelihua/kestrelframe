@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -125,7 +126,9 @@ test('Web 实时发送存档检查点，规划受限并在审批后才可读', {
   assert.equal((await resolved.json()).status, 'completed');
   assert.match(await readFile(join(root, 'side-hustle-strategy.md'), 'utf8'), /优势画像/);
   const final = await (await fetch(base + '/api/side-hustle', { headers })).json();
-  assert.deepEqual(final.strategy, { revision: 1, content: '## 优势画像\n见记录 #1' });
+  assert.equal(final.strategy.revision, 1);
+  assert.equal(final.strategy.content, '## 优势画像\n见记录 #1');
+  assert.match(final.strategy.hash, /^[a-f0-9]{64}$/);
   const coach = await fetch(base + '/api/sessions', {
     method: 'POST', headers, body: JSON.stringify({ prompt: '我想从我的经历找一个副业方向', mode: 'coach' }),
   });
@@ -143,6 +146,21 @@ test('Web 实时发送存档检查点，规划受限并在审批后才可读', {
   const journal = (await (await fetch(base + '/api/side-hustle', { headers })).json()).entries;
   assert.equal(journal.length, 2);
   assert.deepEqual(journal.at(-1).source, source);
+  const result = await fetch(base + '/api/side-hustle/result', {
+    method: 'POST', headers, body: JSON.stringify({
+      requestId: randomUUID(), planHash: final.strategy.hash,
+      action: '发出三份试用邀请', outcome: '没有收到回复',
+    }),
+  });
+  assert.equal(result.status, 201);
+  const savedResult = await result.json();
+  assert.equal(savedResult.type, 'review');
+  assert.equal(savedResult.experiment.planHash, final.strategy.hash);
+  assert.equal(savedResult.experiment.planRevision, 1);
+  const refreshed = await (await fetch(base + '/api/side-hustle', { headers })).json();
+  assert.equal(refreshed.strategy.revision, 1);
+  assert.equal(refreshed.entries.at(-1).id, savedResult.id);
+
 
 });
 
@@ -175,4 +193,30 @@ test('副业访谈跨轮保持单问指导和无工具权限', async (t) => {
   assert.equal(resumed.status, 'completed');
   assert.equal(resumed.mode, 'coach');
   assert.equal(calls, 2);
+});
+
+test('实验结果关联已批准快照，避免重复记录，并作为新证据进入规划', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'kestrelframe-result-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const dossier = await createSideHustle(root);
+  const file = join(root, 'side-hustle-strategy.md');
+  await dossier.add({ type: 'idea', text: '测试一页上手指南' });
+  assert.doesNotMatch((await dossier.prompt()).prompt, /触达证据不足/);
+  const payload = { requestId: randomUUID(), action: '给三人发了邀请', outcome: '一周后零回复' };
+  await assert.rejects(dossier.recordResult({ ...payload, planHash: 'a'.repeat(64) }), /规划已经更新/);
+  await writeFile(file, '<!-- kestrelframe-journal:1 -->\n## 7 天验证\n发出三份邀请。\n');
+  const original = (await dossier.inspect()).strategy;
+  const saved = await dossier.recordResult({ ...payload, planHash: original.hash });
+  assert.equal(saved.experiment.planRevision, 1);
+  assert.equal(saved.id, 2);
+  const proposal = await dossier.prompt();
+  assert.equal(proposal.strategyRevision, 2);
+  assert.match(proposal.prompt, /触达证据不足，不能判定需求不成立/);
+  assert.match(proposal.prompt, /一周后零回复/);
+
+  await writeFile(file, '<!-- kestrelframe-journal:2 -->\n## 7 天验证\n先验证触达。\n');
+  assert.deepEqual(await dossier.recordResult({ ...payload, planHash: original.hash }), saved);
+  await assert.rejects(dossier.recordResult({ ...payload, outcome: '另一条结果', planHash: original.hash }), /已经保存/);
+  await assert.rejects(dossier.recordResult({ ...payload, requestId: randomUUID(), planHash: original.hash }), /规划已经更新/);
+  assert.equal((await dossier.inspect()).entries.length, 2);
 });

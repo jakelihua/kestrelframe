@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { link, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
+export const workspaceWriteLock = '00000000-0000-0000-0000-000000000000';
+
 export async function atomicWrite(path, content, { mode = 0o600, create = false } = {}) {
   const temp = join(dirname(path), '.harness-tmp-' + randomUUID());
   try {

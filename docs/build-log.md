@@ -28,6 +28,12 @@
 
 因此保留现有默认规划。下一版先验证能否区分已确认与未确认的联系人、可用时间和触达结果，再考虑加入更多结构。实际用户验证应单独观察：能否在 48 小时内开始，能否一周后带回可复盘的结果，以及哪里放弃了。 [实验方案和计分](../experiments/README.md) · [十二份原始输出](../experiments/001-results.json)
 
+## v0.5 · 让实验带着结果回来
+
+此前能生成本周实验，也能在档案里自由添加复盘，但做完以后需要自己判断该记在哪里、这条反馈属于哪一版。现在本周实验只有一个新增入口「记结果」。它分别记录用户的动作和对方可观察的动作，绑定当时获批的文件快照，再从同一张卡片发起新版提案。结果记录后只提示更新，批准仍由用户决定。
+
+验收用虚构样例记了「发出三份指南试用邀请、无人回复」。真实 DeepSeek 在下一版引用这条记录，保留副业方向，把下一步改成确认邀请是否被看到，并在必要时调整触达方式。自动测试覆盖旧规划冲突、重试去重与结果进入下一版。这个验收验证的是操作和判断链，尚未测量真实使用者能否在 48 小时内开始实验、七天内带回结果。
+
 后续日志每次记四件事：**看到了什么 → 改了什么 → 怎么验证 → 保留还是撤回**。可以从这里追到对应的代码、实验或版本。
 
 ## English summary
@@ -35,5 +41,7 @@
 KestrelFrame began as a local agent harness with durable sessions, tool adapters, read-only delegation, and reviewed file edits. A desktop prototype made it possible to test the whole workflow with a real model. The project then centered on side hustles: record experiences, form evidence-backed strength hypotheses, run one small experiment, and bring the result back into the journal.
 
 The first usability trial exposed an onboarding problem. The assistant asked five questions at once and the interface still resembled a general developer tool. The revised flow starts with a single example, lets the user review what to save, and returns to the weekly experiment after plan approval.
+
+The weekly experiment now has a result action. It records what the user did and what the other person did, links those facts to the exact approved plan, and offers a new proposal for review. A live synthetic walkthrough checked that no reply triggered a reachability check rather than a market verdict.
 
 The first research-informed paired pilot improved concrete start cues and weekly budget coverage, but also invented a relationship between contact groups. The default stayed unchanged. The next experiment will focus on grounding and on whether people actually start and finish their experiments. The public fixtures are synthetic. [Protocol and results](../experiments/README.md)

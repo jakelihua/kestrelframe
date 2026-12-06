@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { strategyMarker, strategyPath } from './side-hustle.js';
-import { atomicWrite, createStore } from './store.js';
+import { atomicWrite, createStore, workspaceWriteLock } from './store.js';
 import { builtInTools, invoke, toolDefinitions, toolResult } from './tools.js';
 import { createWorkspace } from './workspace.js';
 
 export { compatibleProvider, demoProvider } from './providers.js';
 
-const WORKSPACE_WRITE_LOCK = '00000000-0000-0000-0000-000000000000';
 const formatError = (error) => String(error?.message ?? error).slice(0, 500);
 const coachInstructions = [
   'You are KestrelFrame, a practical side-hustle interview coach. Reply in the user’s language.',
@@ -220,7 +219,7 @@ export async function createHarness({ root = process.cwd(), provider, tools = {}
     if (pending.decision === 'reject') {
       result = { ok: false, error: '用户拒绝了变更。' };
     } else {
-      result = await store.withLock(WORKSPACE_WRITE_LOCK, async () => {
+      result = await store.withLock(workspaceWriteLock, async () => {
         try {
           const current = await workspace.snapshot(pending.path);
           if (current.hash === pending.afterHash) return { ok: true, data: { path: pending.path, status: 'written' } };

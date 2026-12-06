@@ -409,3 +409,21 @@ main { grid-template-rows: 62px minmax(0, 1fr) auto auto }
 .plan-reference summary { font-size: .88rem; font-weight: 700; cursor: pointer }
 .plan-reference .text { margin: 8px 0 4px }
 @media (max-width: 600px) { .workspace-nav { flex-wrap: wrap; justify-content: flex-end } .secondary-tools { flex-basis: 100%; text-align: right } }
+
+.experiment-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 7px }
+.experiment-actions { display: flex; align-items: center; gap: 7px; margin-left: auto }
+.experiment-actions .muted { font-size: .74rem; white-space: nowrap }
+.experiment-actions .secondary { font-size: .79rem; padding: 5px 8px; white-space: nowrap }
+.record-id .result-reference { color: #695c73; font-size: .69rem; margin-top: 3px }
+#result-dialog {
+  padding: 18px; border: 1px solid #e2d9cf; border-radius: 15px;
+  background: var(--paper); color: var(--ink); width: min(92vw, 520px);
+  box-shadow: 0 22px 90px #13152136;
+}
+#result-dialog::backdrop { background: #151b30a1 }
+#result-form { display: grid; gap: 9px }
+#result-form p { color: var(--soft-ink); font-size: .89rem; line-height: 1.6 }
+#result-form label { font-weight: 680; font-size: .88rem }
+#result-form textarea { border: 1px solid #dfd8cb; border-radius: 8px; padding: 8px; background: #fbf8f2 }
+#result-form .error { color: #9d3930 }
+.result-field-heading { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px }

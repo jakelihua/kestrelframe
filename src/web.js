@@ -130,6 +130,9 @@ async function handle(req, res) {
       return reply(res, 201, await sideHustle.add(input));
     }
   }
+  if (req.method === 'POST' && path === '/api/side-hustle/result') {
+    return reply(res, 201, await sideHustle.recordResult(await body(req)));
+  }
   if (req.method === 'POST' && path === '/api/side-hustle/plan') {
     if (model === '离线演示') return reply(res, 409, { error: '连接模型后即可生成个性化规划。' });
     const { prompt, ...options } = await sideHustle.prompt();

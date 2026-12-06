@@ -1,4 +1,4 @@
-import { createStore } from './store.js';
+import { createStore, validateSessionId, workspaceWriteLock } from './store.js';
 import { createWorkspace } from './workspace.js';
 
 export const strategyPath = 'side-hustle-strategy.md';
@@ -11,10 +11,39 @@ export async function createSideHustle(root) {
   const store = createStore(workspace.root);
 
   async function strategy() {
-    const { text } = await workspace.snapshot(strategyPath);
+    const { text, hash } = await workspace.snapshot(strategyPath);
     if (text === null) return null;
     const match = strategyMarker.exec(text);
-    return { content: match ? text.slice(match[0].length).trim() : text, revision: match ? Number(match[1]) : null };
+    return { content: match ? text.slice(match[0].length).trim() : text, revision: match ? Number(match[1]) : null, hash };
+  }
+
+  function saveEntry(input, result) {
+    return store.withLock(journalLock, async () => {
+      const entries = await store.loadJournal();
+      if (result) {
+        const existing = entries.find((entry) => entry.experiment?.requestId === result.requestId);
+        if (existing) {
+          if (existing.experiment.planHash === result.planHash && existing.text === input.text) return existing;
+          throw new Error('这次提交已经保存，请重新打开记录表单。');
+        }
+        if (result.current?.hash !== result.planHash) {
+          throw new Error('规划已经更新，请关闭表单，重新打开本周实验后再记录。');
+        }
+      }
+      if (input.source) {
+        const existing = entries.find((entry) => entry.source?.sessionId === input.source.sessionId && entry.source?.turn === input.source.turn);
+        if (existing) return existing;
+      }
+      const experiment = result
+        ? { planHash: result.planHash, planRevision: result.current.revision, requestId: result.requestId }
+        : undefined;
+      const entry = {
+        id: entries.length + 1, ...input, time: new Date().toISOString(), ...(experiment && { experiment }),
+      };
+      entries.push(entry);
+      await store.saveJournal(entries);
+      return entry;
+    });
   }
 
   return {
@@ -25,27 +54,34 @@ export async function createSideHustle(root) {
       if (!Object.hasOwn(categories, type) || typeof text !== 'string' || !text.trim() || text.length > 2400) {
         throw new Error('请选择记录类型，并输入 1–2400 字符。');
       }
-      return store.withLock(journalLock, async () => {
-        const entries = await store.loadJournal();
-        if (source) {
-          const existing = entries.find((entry) => entry.source?.sessionId === source.sessionId && entry.source?.turn === source.turn);
-          if (existing) return existing;
-        }
-        const entry = { id: entries.length + 1, type, text: text.trim(), time: new Date().toISOString(), ...(source && { source }) };
-        entries.push(entry);
-        await store.saveJournal(entries);
-        return entry;
+      return saveEntry({ type, text: text.trim(), ...(source && { source }) });
+    },
+    async recordResult({ planHash, requestId, action, outcome }) {
+      validateSessionId(requestId);
+      if (typeof planHash !== 'string' || !/^[0-9a-f]{64}$/.test(planHash)) {
+        throw new Error('请先打开要复盘的实验规划。');
+      }
+      if ([action, outcome].some((value) => typeof value !== 'string' || !value.trim() || value.length > 1100)) {
+        throw new Error('请分别记录你做了什么、对方做了什么，每项最多 1100 字。');
+      }
+      return store.withLock(workspaceWriteLock, async () => {
+        const current = await strategy();
+        const text = '我实际做了什么：' + action.trim() + '\n对方实际做了什么：' + outcome.trim();
+        return saveEntry({ type: 'review', text }, { planHash, requestId, current });
       });
     },
     async prompt({ brief = '' } = {}) {
       const entries = await store.loadJournal();
       if (!entries.length) throw new Error('请先保存一条副业记录。');
       const latest = [];
+      let includesExperiment = false;
       let remaining = 8400;
       for (const entry of entries.slice(-20).reverse()) {
-        const snippet = JSON.stringify({ id: entry.id, type: categories[entry.type], text: entry.text });
+        const experiment = entry.experiment ? { planRevision: entry.experiment.planRevision } : undefined;
+        const snippet = JSON.stringify({ id: entry.id, type: categories[entry.type], text: entry.text, ...(experiment && { experiment }) });
         if (snippet.length > remaining) break;
         latest.unshift(snippet);
+        includesExperiment ||= Boolean(experiment);
         remaining -= snippet.length + 1;
       }
       const current = await strategy();
@@ -62,6 +98,10 @@ export async function createSideHustle(root) {
         '优先给出可以立即行动的内容。整份规划尽量控制在 1500 个汉字以内，用短段落和条目，7 天实验的总工时不能超过用户给出的每周上限，不得倍增该上限。',
         '只需用 propose_file 提交一个文件 ' + strategyPath + '。第一行必须精确为 <!-- kestrelframe-journal:' + revision + ' -->。',
         '随后用 Markdown 写：## 优势画像、## 方向排序、## 7 天验证、## 30 天路线、## 下一次复盘。不要修改其它文件。',
+        ...(includesExperiment ? [
+          '有些复盘记录关联到一版已批准规划。引用其 #编号，分别说明用户采取的行动、对方实际做出的反应，以及据此改变的下一步。',
+          '如果实验结果是没人回复或无法确认邀请已被看到，结论是触达证据不足，不能判定需求不成立。下一步优先改变触达或确认有人看过，不因沉默扩大投入。',
+        ] : []),
         ...(brief ? [brief] : []),
         '上一版策略：\n' + JSON.stringify(previous),
         '最近的用户记录（含稳定编号）：\n' + latest.join('\n'),
