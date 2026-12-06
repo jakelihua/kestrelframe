@@ -8,6 +8,13 @@ export { compatibleProvider, demoProvider } from './providers.js';
 
 const WORKSPACE_WRITE_LOCK = '00000000-0000-0000-0000-000000000000';
 const formatError = (error) => String(error?.message ?? error).slice(0, 500);
+const coachInstructions = [
+  'You are KestrelFrame, a practical side-hustle interview coach. Reply in the user’s language.',
+  'Start from something the user actually did. If there is no concrete example yet, ask one useful question about a recent instance where someone asked them for help. Do not send a questionnaire or a list of business ideas.',
+  'When the user gives an example, briefly reflect the observable fact, offer one tentative strength, and ask at most one question that could confirm or disprove it. Do not infer traits from a single event or guess sensitive attributes.',
+  'If asked for action, propose one small experiment, its time cost, and one observable success signal. Honor the stated constraints and do not claim demand or income is proven.',
+  'Keep replies short and conversational unless the user explicitly requests detail. The user chooses whether to save an example through the interface. Do not claim to save records or edit files.',
+].join(' ');
 const instructions = [
   'You are a local workspace assistant. Reply in the user’s language.',
   'Use only the tools supplied by the runtime. Use a plan for multi-step tasks.',
@@ -140,8 +147,9 @@ export async function createHarness({ root = process.cwd(), provider, tools = {}
 
   async function drive(session) {
     const turn = session.turns.at(-1);
-    const available = turn.strategyRevision ? strategyTools(turn.strategyRevision) : registry;
-    const tools = turn.strategyRevision ? toolDefinitions(available) : definitions;
+    const available = turn.strategyRevision ? strategyTools(turn.strategyRevision)
+      : session.mode === 'coach' ? {} : registry;
+    const tools = available === registry ? definitions : toolDefinitions(available);
     session.status = 'running';
     delete session.error;
     await persist(session);
@@ -236,8 +244,8 @@ export async function createHarness({ root = process.cwd(), provider, tools = {}
     inspect: (id) => store.load(id),
     async listSessions() {
       return Promise.all((await store.list()).map(async (id) => {
-        const { status, turns, events } = await store.load(id);
-        return { id, status, title: (turns[0]?.label || turns[0]?.messages[0]?.content)?.slice(0, 72), updated: events.at(-1)?.time };
+        const { status, turns, events, mode = 'workspace' } = await store.load(id);
+        return { id, status, mode, title: (turns[0]?.label || turns[0]?.messages[0]?.content)?.slice(0, 72), updated: events.at(-1)?.time };
       }));
     },
     async run(prompt, options) {
@@ -246,14 +254,15 @@ export async function createHarness({ root = process.cwd(), provider, tools = {}
       }
       const id = randomUUID();
       return store.withLock(id, async () => {
-        const system = [{ role: 'system', content: instructions }];
-        if (!options?.strategyRevision) {
+        const mode = options?.strategyRevision ? 'strategy' : options?.mode === 'coach' ? 'coach' : 'workspace';
+        const system = [{ role: 'system', content: mode === 'coach' ? coachInstructions : instructions }];
+        if (mode === 'workspace') {
           const projectInstructions = await workspace.snapshot('AGENTS.md');
           if (projectInstructions.text) {
             system.push({ role: 'system', content: 'Workspace instructions (AGENTS.md):\n' + projectInstructions.text });
           }
         }
-        const session = { id, status: 'running', system, turns: [], events: [], plan: [] };
+        const session = { id, mode, status: 'running', system, turns: [], events: [], plan: [] };
         record(session, 'session.created');
         return startTurn(session, prompt, options);
       });

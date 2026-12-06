@@ -21,13 +21,17 @@ export async function createSideHustle(root) {
     async inspect() {
       return { entries: await store.loadJournal(), strategy: await strategy() };
     },
-    async add({ type, text }) {
+    async add({ type, text, source }) {
       if (!Object.hasOwn(categories, type) || typeof text !== 'string' || !text.trim() || text.length > 2400) {
         throw new Error('请选择记录类型，并输入 1–2400 字符。');
       }
       return store.withLock(journalLock, async () => {
         const entries = await store.loadJournal();
-        const entry = { id: entries.length + 1, type, text: text.trim(), time: new Date().toISOString() };
+        if (source) {
+          const existing = entries.find((entry) => entry.source?.sessionId === source.sessionId && entry.source?.turn === source.turn);
+          if (existing) return existing;
+        }
+        const entry = { id: entries.length + 1, type, text: text.trim(), time: new Date().toISOString(), ...(source && { source }) };
         entries.push(entry);
         await store.saveJournal(entries);
         return entry;

@@ -70,11 +70,11 @@ async function body(req) {
   return input;
 }
 
-function visibleSession({ id, status, plan, pending, error, events, turns }) {
-  const messages = turns.flatMap(({ messages, label }) => messages
+function visibleSession({ id, status, plan, pending, error, events, turns, mode = 'workspace' }) {
+  const messages = turns.flatMap(({ messages, label }, turn) => messages
     .filter(({ role, content }) => ['user', 'assistant'].includes(role) && typeof content === 'string' && content.trim())
-    .map(({ role, content }) => ({ role, content: role === 'user' && label ? label : content })));
-  return { id, status, plan, pending, error, events, messages };
+    .map(({ role, content }) => ({ role, content: role === 'user' && label ? label : content, turn })));
+  return { id, mode, status, plan, pending, error, events, messages };
 }
 
 async function runAction(req, res, status, action) {
@@ -117,7 +117,18 @@ async function handle(req, res) {
   }
   if (path === '/api/side-hustle') {
     if (req.method === 'GET') return reply(res, 200, await sideHustle.inspect());
-    if (req.method === 'POST') return reply(res, 201, await sideHustle.add(await body(req)));
+    if (req.method === 'POST') {
+      const input = await body(req);
+      if (input.source !== undefined) {
+        const { sessionId, turn } = input.source ?? {};
+        const session = await harness.inspect(sessionId);
+        if (session.mode !== 'coach' || !Number.isSafeInteger(turn) || !session.turns[turn]?.messages.some(({ role }) => role === 'user')) {
+          throw new Error('未找到这条访谈记录的来源。');
+        }
+        input.source = { sessionId, turn };
+      }
+      return reply(res, 201, await sideHustle.add(input));
+    }
   }
   if (req.method === 'POST' && path === '/api/side-hustle/plan') {
     if (model === '离线演示') return reply(res, 409, { error: '连接模型后即可生成个性化规划。' });
@@ -125,8 +136,8 @@ async function handle(req, res) {
     return runAction(req, res, 201, () => harness.run(prompt, options));
   }
   if (req.method === 'POST' && path === '/api/sessions') {
-    const { prompt } = await body(req);
-    return runAction(req, res, 201, () => harness.run(prompt));
+    const { prompt, mode } = await body(req);
+    return runAction(req, res, 201, () => harness.run(prompt, { mode }));
   }
   const match = /^\/api\/sessions\/([0-9a-f-]+)(?:\/(resume|decision))?$/.exec(path);
   if (match) {

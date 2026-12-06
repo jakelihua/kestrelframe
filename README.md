@@ -31,10 +31,11 @@ flowchart LR
     Try --> Capture
 ```
 
-1. **Capture what happened.** Add an idea, a concrete example, something someone told you, or the result of an experiment. Entries have stable IDs, so you can see what a profile claim is based on.
-2. **Generate or refresh your strategy.** The agent uses recent entries and the previous approved strategy. It proposes a single file, `side-hustle-strategy.md`. You can also ask for a fresh proposal when saving an entry.
-3. **Review the changes.** Read the line-by-line additions and removals, expand the full file if needed, and approve or reject the proposal. The workspace file only changes after approval.
-4. **Bring back the results.** Record what you tried and what happened. New entries mark the current strategy as ready for review, so you can revisit earlier assumptions.
+1. **Start with one example.** Open **开始探索** and describe one recent time someone asked for your help. The coach asks one useful question at a time. Select **存为一条经历** to review and save your note, or record something directly in the journal.
+2. **Capture what happened.** Add an idea, a concrete example, something someone told you, or the result of an experiment. Entries have stable IDs, so you can see what a profile claim is based on.
+3. **Generate or refresh your strategy.** The agent uses recent entries and the previous approved strategy. It proposes a single file, `side-hustle-strategy.md`. You can also ask for a fresh proposal when saving an entry.
+4. **Review the changes.** Read the line-by-line additions and removals, expand the full file if needed, and approve or reject the proposal. The workspace file only changes after approval.
+5. **Bring back the results.** Record what you tried and what happened. New entries mark the current strategy as ready for review, so you can revisit earlier assumptions.
 
 ## Run it
 
@@ -70,7 +71,7 @@ The provider and tool boundaries draw on [DeepSeek Harness](https://github.com/d
 
 ## Interface references
 
-The dashboard layout draws on [Shadcn Admin](https://shadcn-admin.netlify.app/), keyboard interaction follows the patterns in [Radix Tabs](https://www.radix-ui.com/primitives/docs/components/tabs), and the journal summary draws on [Tremor](https://www.tremor.so/). The strategy opens on the current experiment, with the strengths profile, other directions, longer plan, and original text in separate tabs.
+The dashboard layout draws on [Shadcn Admin](https://shadcn-admin.netlify.app/), keyboard interaction follows the patterns in [Radix Tabs](https://www.radix-ui.com/primitives/docs/components/tabs), and the journal summary draws on [Tremor](https://www.tremor.so/). The strategy opens on the current experiment. A second tab groups the strengths profile, other directions, longer plan, and original text.
 
 ## Workspace and privacy
 

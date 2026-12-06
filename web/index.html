@@ -13,7 +13,8 @@
       <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><i></i></span>KestrelFrame</a>
       <div class="workspace-nav">
         <button id="portfolio-button" class="new" type="button"><span aria-hidden="true">◇</span> 副业档案</button>
-        <button id="new" class="new" type="button"><span aria-hidden="true">＋</span> 新建会话</button>
+        <button id="new" class="new" type="button"><span aria-hidden="true">＋</span> 开始探索</button>
+        <details class="secondary-tools"><summary>更多工具</summary><button id="workspace-chat" type="button">工作区对话</button></details>
       </div>
       <div class="history">
         <h2>会话历史</h2>
@@ -35,7 +36,7 @@
         <div id="feed" class="feed" aria-live="polite" hidden></div>
         <div id="portfolio" class="portfolio"></div>
       </div>
-      <p id="error" class="error page-error" role="alert" hidden></p>
+      <div class="feedback-area"><p id="error" class="error page-error" role="alert" hidden></p><p id="capture-status" class="capture-status" role="status" hidden></p></div>
       <div id="input-area" class="input-area" hidden>
         <form id="composer">
           <label class="sr-only" for="prompt">输入消息</label>
@@ -56,5 +57,18 @@
       </div>
     </aside>
   </div>
+  <dialog id="capture-dialog" aria-labelledby="capture-title">
+    <form id="capture-form">
+      <h2 id="capture-title">存入副业档案</h2>
+      <p>确认这段经历之后，再把它作为一条记录存下来。</p>
+      <label for="capture-text">记录内容</label>
+      <textarea id="capture-text" rows="5" maxlength="2400" required></textarea>
+      <p id="capture-error" class="error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="cancel-capture" class="secondary" type="button">取消</button>
+        <button id="save-capture" class="primary" type="submit">保存这段经历</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

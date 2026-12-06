@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { createHarness } from '../src/index.js';
 import { createSideHustle } from '../src/side-hustle.js';
 import { reviewDiff } from '../web/diff.js';
 import { strategySections } from '../web/strategy.js';
@@ -60,7 +61,10 @@ test('Web 实时发送存档检查点，规划受限并在审批后才可读', {
     for await (const chunk of req) payload += chunk;
     const body = JSON.parse(payload);
     requests++;
-    if (requests === 1) {
+    if (!body.tools) {
+      assert.match(body.messages[0].content, /interview coach/);
+      completion = { content: '别人最近一次是为了什么来找你？' };
+    } else if (requests === 1) {
       assert.deepEqual(body.tools.map((tool) => tool.function.name), ['update_plan', 'propose_file']);
       assert.match(body.messages.at(-1).content, /PRIVATE_EVIDENCE/);
       await gate.promise;
@@ -122,6 +126,24 @@ test('Web 实时发送存档检查点，规划受限并在审批后才可读', {
   assert.match(await readFile(join(root, 'side-hustle-strategy.md'), 'utf8'), /优势画像/);
   const final = await (await fetch(base + '/api/side-hustle', { headers })).json();
   assert.deepEqual(final.strategy, { revision: 1, content: '## 优势画像\n见记录 #1' });
+  const coach = await fetch(base + '/api/sessions', {
+    method: 'POST', headers, body: JSON.stringify({ prompt: '我想从我的经历找一个副业方向', mode: 'coach' }),
+  });
+  const interview = await coach.json();
+  assert.equal(interview.mode, 'coach');
+  assert.equal(interview.messages.at(-1).content, '别人最近一次是为了什么来找你？');
+  const source = { sessionId: interview.id, turn: 0 };
+  for (let index = 0; index < 2; index++) {
+    const response = await fetch(base + '/api/side-hustle', {
+      method: 'POST', headers, body: JSON.stringify({ type: 'experience', text: '手动确认的访谈摘录', source }),
+    });
+    assert.equal(response.status, 201);
+    assert.deepEqual((await response.json()).source, source);
+  }
+  const journal = (await (await fetch(base + '/api/side-hustle', { headers })).json()).entries;
+  assert.equal(journal.length, 2);
+  assert.deepEqual(journal.at(-1).source, source);
+
 });
 
 test('策略默认把本周计划放在首位，并保留原始完整稿', () => {
@@ -131,4 +153,26 @@ test('策略默认把本周计划放在首位，并保留原始完整稿', () =>
   assert.equal(tabs[0].text, '联系一位用户');
   assert.equal(tabs.at(-1).text, content);
   assert.deepEqual(strategySections('旧稿没有标准标题'), [{ id: 'full', label: '完整规划', text: '旧稿没有标准标题' }]);
+});
+
+test('副业访谈跨轮保持单问指导和无工具权限', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'kestrelframe-coach-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  let calls = 0;
+  const harness = await createHarness({
+    root,
+    provider: {
+      async complete({ messages, tools }) {
+        assert.deepEqual(tools, []);
+        assert.match(messages[0].content, /ask one useful question/);
+        assert.equal(messages.filter(({ role }) => role === 'user').length, ++calls);
+        return { role: 'assistant', content: '是哪一次？' };
+      },
+    },
+  });
+  const started = await harness.run('我想做副业', { mode: 'coach' });
+  const resumed = await harness.resume(started.id, '我曾帮同事做使用指南');
+  assert.equal(resumed.status, 'completed');
+  assert.equal(resumed.mode, 'coach');
+  assert.equal(calls, 2);
 });

@@ -8,6 +8,7 @@ const history = byId('sessions');
 const sessionSearch = byId('session-search');
 const portfolio = byId('portfolio');
 const portfolioTools = byId('portfolio-tools');
+const captureDialog = byId('capture-dialog');
 const categories = { idea: '点子', experience: '经验', feedback: '反馈', review: '复盘' };
 const entryDate = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', year: 'numeric' });
 const labels = {
@@ -32,6 +33,8 @@ let sessions = [];
 let busy = false;
 let outgoing = '';
 let page = 'portfolio';
+let chatMode = 'coach';
+let captureSource;
 let dossier = { entries: [], strategy: null };
 let note = { type: 'idea', text: '', update: false };
 let modelConnected = false;
@@ -114,6 +117,7 @@ async function readRun(response) {
 
 function setCurrent(session) {
   current = session;
+  if (current) chatMode = current.mode;
   if (current) localStorage.setItem('last-session', current.id);
   else localStorage.removeItem('last-session');
 }
@@ -241,14 +245,38 @@ function formatted(text) {
   return body;
 }
 
-function message(role, content) {
+function message({ role, content, turn }, offerCapture = false) {
   const card = element('article', 'message ' + role);
   const body = role === 'user' ? element('p', 'text', content) : formatted(content);
   card.append(element('p', 'role', role === 'user' ? '你' : 'KestrelFrame'), body);
+  if (offerCapture) {
+    const source = { sessionId: current.id, turn };
+    const saved = dossier.entries.some((entry) => entry.source?.sessionId === source.sessionId && entry.source.turn === source.turn);
+    if (saved) card.append(element('p', 'saved-evidence', '已存入档案'));
+    else card.append(button('存为一条经历', 'message-action', () => openCapture(source, content)));
+  }
   return card;
 }
 
-function welcome() {
+function openCapture(source, content) {
+  captureSource = source;
+  byId('capture-text').value = content.slice(0, 2400);
+  byId('capture-error').hidden = true;
+  captureDialog.showModal();
+  byId('capture-text').focus();
+}
+
+function coachWelcome() {
+  const section = element('section', 'welcome coach-welcome');
+  const mark = element('span', 'brand-mark welcome-mark');
+  mark.setAttribute('aria-hidden', 'true');
+  mark.append(element('i'));
+  section.append(mark, element('h2', '', '最近有哪件事，别人反复找你帮忙？'),
+    element('p', '', '讲最近的一次就好。谁来找你、你做了什么、结果怎么样？'));
+  return section;
+}
+
+function workspaceWelcome() {
   const section = element('section', 'welcome');
   const mark = element('span', 'brand-mark welcome-mark');
   mark.setAttribute('aria-hidden', 'true');
@@ -334,7 +362,13 @@ function approval(pending) {
   const actions = element('div', 'actions');
   for (const [decision, label] of [['approve', '批准写入'], ['reject', '拒绝']]) {
     actions.append(button(label, decision === 'approve' ? 'primary' : 'secondary', () => perform(async () => {
-      setCurrent(await api('/' + current.id + '/decision', { approvalId: pending.id, decision }));
+      const session = await api('/' + current.id + '/decision', { approvalId: pending.id, decision });
+      setCurrent(session);
+      if (session.mode === 'strategy' && session.status === 'completed'
+        && session.events.some((event) => event.type === 'approval.resolved' && event.id === pending.id && event.ok)) {
+        await loadPortfolio();
+        page = 'portfolio';
+      }
     })));
   }
   card.append(actions);
@@ -382,7 +416,13 @@ function planTabs(content) {
   const tabs = element('div', 'plan-tabs');
   tabs.setAttribute('role', 'tablist');
   tabs.setAttribute('aria-label', '规划章节');
-  const sections = strategySections(content);
+  const all = strategySections(content);
+  const experiment = all.find((section) => section.id === 'experiment');
+  const full = all.find((section) => section.id === 'full');
+  const sections = [
+    ...(experiment ? [experiment] : []),
+    { id: 'evidence', label: '看规划依据', parts: [...all.filter((section) => !['experiment', 'full'].includes(section.id)), full] },
+  ];
   const panel = element('div', 'plan-panel');
   panel.id = 'plan-panel';
   panel.setAttribute('role', 'tabpanel');
@@ -412,7 +452,17 @@ function planTabs(content) {
       control.setAttribute('aria-selected', String(position === index));
     });
     panel.setAttribute('aria-labelledby', controls[index].id);
-    panel.replaceChildren(formatted(sections[index].text));
+    const selected = sections[index];
+    if (selected.text) {
+      panel.replaceChildren(formatted(selected.text));
+    } else {
+      panel.replaceChildren(...selected.parts.map(({ label, text }, position) => {
+        const section = element('details', 'plan-reference');
+        section.open = position === 0;
+        section.append(element('summary', '', label), formatted(text));
+        return section;
+      }));
+    }
   }
   activate(Math.max(0, sections.findIndex(({ id }) => id === selectedSection)));
   region.append(tabs, panel);
@@ -454,6 +504,12 @@ function recordCard(counts) {
       const time = element('time', '', entryDate.format(new Date(entry.time)));
       time.dateTime = entry.time;
       meta.append(time);
+      if (entry.source) {
+        meta.append(button('回到对话', 'record-source', () => perform(async () => {
+          setCurrent(await api('/' + entry.source.sessionId));
+          page = 'chat';
+        })));
+      }
       item.append(badge, content, meta);
       results.append(item);
     }
@@ -548,13 +604,11 @@ function renderPortfolio() {
   const intro = element('div', 'hero-copy');
   intro.append(element('h2', '', '找到值得试的副业'),
     element('p', '', '把你做过的事和收到的反馈，变成下一次可验证的行动。'));
-  const capture = button('＋ 记一条', 'hero-button', () => {
-    byId('entry-text').scrollIntoView({ block: 'nearest' });
-    byId('entry-text').focus();
-  });
+  const capture = button('聊一个例子', 'hero-button', () => beginChat('coach'));
   hero.append(intro, capture);
 
   const overview = element('div', 'metric-grid');
+  overview.hidden = !total;
   overview.append(
     metric('累计记录', total, '点子、经验、反馈与复盘', '▤'),
     metric('反馈与复盘', counts.feedback + counts.review, '外部反馈与行动结果', '◎'),
@@ -584,8 +638,8 @@ function renderPortfolio() {
     ? '生成规划时，近期记录和上一版规划会发送给当前模型。'
     : '离线模式下，可继续保存本地记录。'));
 
-  portfolio.replaceChildren(hero, overview, plan, recordCard(counts));
-  portfolioTools.replaceChildren(quickCapture(), journalBreakdown(counts, total));
+  portfolio.replaceChildren(hero, overview, plan, ...(total ? [recordCard(counts)] : []));
+  portfolioTools.replaceChildren(quickCapture(), ...(total ? [journalBreakdown(counts, total)] : []));
 }
 
 function renderHistory() {
@@ -626,17 +680,20 @@ function renderRunDetails() {
 
 function render(scrollToEnd = false) {
   byId('new').disabled = busy;
+  byId('workspace-chat').disabled = busy;
   const state = byId('session-state');
   state.dataset.state = busy ? 'running' : (current?.status || 'new');
   state.textContent = busy ? '处理中' : (labels[current?.status] || '新会话');
   renderHistory();
   renderRunDetails();
   const isPortfolio = page === 'portfolio';
-  byId('view-title').textContent = isPortfolio ? '副业档案' : '会话';
+  byId('view-title').textContent = isPortfolio ? '副业档案'
+    : chatMode === 'coach' ? '副业探索' : chatMode === 'strategy' ? '规划会话' : '工作区对话';
   state.hidden = isPortfolio;
   byId('portfolio-button').disabled = busy;
   byId('portfolio-button').setAttribute('aria-current', isPortfolio ? 'page' : 'false');
   byId('input-area').hidden = isPortfolio;
+  if (isPortfolio) byId('capture-status').hidden = true;
   portfolio.hidden = !isPortfolio;
   portfolioTools.hidden = !isPortfolio;
   byId('run-tools').hidden = isPortfolio;
@@ -647,9 +704,13 @@ function render(scrollToEnd = false) {
   }
 
   feed.replaceChildren();
-  if (!current && !busy) feed.append(welcome());
-  for (const item of current?.messages || []) feed.append(message(item.role, item.content));
-  if (outgoing) feed.append(message('user', outgoing));
+  if (!current && !busy) feed.append(chatMode === 'coach' ? coachWelcome() : workspaceWelcome());
+  const latestUser = current?.messages.findLast((item) => item.role === 'user');
+  for (const item of current?.messages || []) {
+    feed.append(message(item, !busy && chatMode === 'coach' && item === latestUser));
+  }
+  if (outgoing) feed.append(message({ role: 'user', content: outgoing }));
+  prompt.placeholder = chatMode === 'coach' ? '讲一个真实的小例子…' : '描述一个目标，或问问当前项目…';
   if (busy) {
     const last = current?.events.at(-1);
     const activity = last?.type === 'tool.started' ? (tools[last.name] || last.name) : 'Agent 正在处理';
@@ -684,13 +745,42 @@ byId('portfolio-button').addEventListener('click', () => perform(async () => {
   page = 'portfolio';
 }));
 
-byId('new').addEventListener('click', () => {
+function beginChat(mode) {
   setCurrent(undefined);
+  chatMode = mode;
   page = 'chat';
   prompt.value = '';
   showError();
+  byId('capture-status').hidden = true;
   render();
   prompt.focus();
+}
+
+byId('new').addEventListener('click', () => beginChat('coach'));
+byId('workspace-chat').addEventListener('click', () => beginChat('workspace'));
+byId('cancel-capture').addEventListener('click', () => captureDialog.close());
+byId('capture-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const control = byId('save-capture');
+  const feedback = byId('capture-error');
+  const text = byId('capture-text').value.trim();
+  if (!text) return;
+  control.disabled = true;
+  feedback.hidden = true;
+  try {
+    await request('/api/side-hustle', { type: 'experience', text, source: captureSource });
+    await loadPortfolio();
+    captureDialog.close();
+    const status = byId('capture-status');
+    status.textContent = '已存入副业档案。';
+    status.hidden = false;
+    render(true);
+  } catch (error) {
+    feedback.textContent = error.message;
+    feedback.hidden = false;
+  } finally {
+    control.disabled = false;
+  }
 });
 
 prompt.addEventListener('keydown', (event) => {
@@ -707,7 +797,7 @@ byId('composer').addEventListener('submit', (event) => {
   prompt.value = '';
   perform(async () => {
     const path = current ? '/' + current.id + '/resume' : '';
-    setCurrent(await api(path, { prompt: draft }));
+    setCurrent(await api(path, current ? { prompt: draft } : { prompt: draft, mode: chatMode }));
   }, draft);
 });
 

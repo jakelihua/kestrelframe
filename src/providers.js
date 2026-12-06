@@ -35,7 +35,13 @@ export function demoProvider() {
     tool_calls: [{ id, type: 'function', function: { name, arguments: JSON.stringify(args) } }],
   });
   return {
-    async complete({ messages }) {
+    async complete({ messages, tools }) {
+      if (!tools.length) {
+        const count = messages.filter(({ role }) => role === 'user').length;
+        return { role: 'assistant', content: count === 1
+          ? '我们先从一件具体的事开始。最近有哪一次，别人特地来找你帮忙？'
+          : '先把这次经历作为线索。真正值得验证的是，换一个人、换一个类似场景，你还能不能帮对方取得同样的结果。下次可以做一个小样，请一位需要它的人独立试用，记下哪里帮到了他。' };
+      }
       const result = messages.at(-1);
       if (result.role === 'user') {
         return call('demo-plan', 'update_plan', { items: [{ title: '生成演示文档', status: 'in_progress' }] });
