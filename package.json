@@ -1,11 +1,19 @@
 {
-  "name": "local-harness",
-  "version": "0.1.0",
+  "name": "kestrelframe",
+  "version": "0.3.0",
   "description": "Local agent runtime with resumable sessions and reviewed workspace edits",
   "type": "module",
   "license": "MIT",
-  "engines": {"node": ">=22"},
+  "engines": {
+    "node": ">=22"
+  },
   "exports": "./src/index.js",
-  "bin": {"local-harness": "./src/cli.js"},
-  "scripts": {"test": "node --test"}
+  "bin": {
+    "kestrelframe": "./src/cli.js",
+    "local-harness": "./src/cli.js"
+  },
+  "scripts": {
+    "test": "node --test",
+    "web": "node src/web.js"
+  }
 }

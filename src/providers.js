@@ -41,7 +41,7 @@ export function demoProvider() {
         return call('demo-plan', 'update_plan', { items: [{ title: '生成演示文档', status: 'in_progress' }] });
       }
       if (result.tool_call_id === 'demo-plan') {
-        return call('demo-edit', 'propose_file', { path: 'harness-demo.md', content: '# Local Harness\n\n这份文件通过人工审批生成。\n' });
+        return call('demo-edit', 'propose_file', { path: 'harness-demo.md', content: '# KestrelFrame\n\n这份文件通过人工审批生成。\n' });
       }
       if (result.tool_call_id === 'demo-edit') {
         const { ok } = JSON.parse(result.content);

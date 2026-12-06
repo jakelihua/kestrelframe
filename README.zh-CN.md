@@ -1,93 +1,74 @@
-# Local Harness
+# KestrelFrame
 
-**让模型接手任务，让你掌握每一次写入。**
+**把零散的点子、做过的事和真实反馈，变成一条你能走下去的副业路线。**
 
 [English](README.md) · [MIT 许可证](LICENSE)
 
-把一个项目目录和一项任务交给模型，Local Harness 负责串起模型调用、工具执行、任务计划和会话续跑。Agent 可以阅读项目、拆解工作，再派一个只读子代理去查细节。需要改文件时，它会把写入前后的完整内容放到终端里，等你批准或拒绝后，从原来的会话接着跑。
+你可能还没想清楚做什么副业，但手里往往已经有线索。比如别人总来找你解决同一类问题，你随手做的模板被反复转发，或者某次很小的尝试，让你看见了真实需求。KestrelFrame 帮你把这些容易被忽略的线索留住，从中找出可迁移的能力，再把一个方向拆成这周就能做的验证。
 
-项目提供本地 CLI 和可嵌入的 JavaScript SDK，适用于 macOS 和 Linux，要求 Node.js 22+，无 npm 依赖。
+KestrelFrame 是一个开源副业助手。它用本地档案积累你的点子、经验、反馈和复盘，从有编号的记录里提炼优势画像，再生成一份可以审批、更新和回看的行动规划。
 
-## 30 秒跑通一次审批
+## 它能帮你做什么
 
-```sh
-git clone https://github.com/jakelihua/local-harness.git
-cd local-harness
-demo_root="$(mktemp -d)"
-node src/cli.js --root "$demo_root" --demo run "生成演示文档"
-```
-
-演示使用内置模型，无需 API Key。运行会暂停在写入 `harness-demo.md` 之前。把终端中的会话 ID 和审批 ID 填入下方命令，就能完成从预览到写入的整个流程。
-
-```sh
-session_id='会话 ID'
-approval_id='审批 ID'
-
-node src/cli.js --root "$demo_root" show "$session_id"
-node src/cli.js --root "$demo_root" --demo approve "$session_id" "$approval_id"
-node src/cli.js --root "$demo_root" trace "$session_id"
-cat "$demo_root/harness-demo.md"
-```
-
-把 `approve` 换成 `reject`，可以将拒绝结果交回 Agent，让它基于这个结果继续执行。
-
-## 一个 Harness 要管什么
-
-| 能力 | 本项目的实现 |
+| 你遇到的问题 | KestrelFrame 给出的东西 |
 | --- | --- |
-| **任务能续跑** | 工作区持久化消息、工具调用、任务计划和审批状态。模型请求失败或达到步数上限后，可以从当前任务继续。 |
-| **写入能审查** | 每次审批对应一个文本文件。批准前展示完整内容，批准时核对目标文件的内容摘要，避免覆盖等待期间发生的改动。 |
-| **委派有边界** | 子代理用独立上下文调查局部问题，只能查看目录和读取文件，最后把结论带回主代理。 |
-| **过程能追踪** | 用 `trace` 查看模型步骤、工具执行结果和审批决定。 |
-| **模型和工具能替换** | 兼容 DeepSeek 和支持工具调用的 Chat Completions 服务，也能通过 SDK 接入自己的适配器和项目工具。 |
+| 点子散在好几个地方，一忙就忘 | 一份持续积累、有编号的副业档案 |
+| 会做很多事，说不清哪项能力值得拿去做副业 | 一份能追溯到原始记录的优势画像，区分观察、外部反馈和待验证假设 |
+| 想法太多，周末只有几个小时 | 少数几个优先方向，写清目标客户、问题、已有证据和缺口 |
+| 每次都重新做计划，做完也不知道要不要继续 | 一个 7 天实验、一条 30 天路线，以及下一次复盘的继续、调整或停止条件 |
 
-模型和工具接口借鉴了 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的扩展设计，任务计划和隔离委派来自 [Deep Agents](https://github.com/langchain-ai/deepagents) 的实践，人工审批参考了 [OpenCode](https://opencode.ai/docs/permissions/)。仓库源码独立实现。
+比如，你记下「同事经常请我把杂乱表格整理成模板」「两个人主动找我拿了副本」「其中一人说每周能少花 30 分钟」。助手可以据此提出一个假设：你擅长把重复流程做成别人能用的产物。接下来可以拿一个模板请三位潜在用户试用，记录谁真的用了、卡在哪里、是否愿意为省下的时间付费。下一版规划就从这些结果出发。
 
-## 接入真实模型
+## 用法
 
-在环境中设置 `DEEPSEEK_API_KEY`，然后运行下面的命令。默认模型为 `deepseek-flash`，可以用 `HARNESS_MODEL` 覆盖。
+1. **记一条。** 在「副业档案」里记录一个点子、一项经历、别人说过的一句反馈，或者一次试验的结果。
+2. **生成或更新规划。** 助手结合近期记录和上一版已批准规划，提交 `side-hustle-strategy.md`。也可以勾选「保存后生成规划提案」。
+3. **审查再写入。** 审批卡片列出行号、增加和删除的内容。可展开完整文档核对，批准后才写入工作区。
+4. **带着结果回来。** 执行一个小实验，把成败记回档案。新记录会提示你更新规划，下一版再判断哪些方向该继续。
+
+## 本地运行
+
+### macOS 客户端
+
+准备 Node.js 22+ 和 macOS Command Line Tools，然后构建并打开客户端。
 
 ```sh
-project=/path/to/project
-node src/cli.js --root "$project" --deepseek run "阅读项目，提出一处具体的 README 改进"
+git clone https://github.com/jakelihua/local-harness.git kestrelframe
+cd kestrelframe
+sh desktop/build.sh "$PWD/KestrelFrame.app"
+open "$PWD/KestrelFrame.app"
 ```
 
-接入其他兼容服务时，设置 `HARNESS_BASE_URL`、`HARNESS_MODEL`，并按服务要求设置 `HARNESS_API_KEY`。基础 URL 包含服务所需的前缀，比如 `/v1`。适配器负责拼接 `/chat/completions`。选择支持工具调用的模型。
+点击**打开工作区**，建议为副业选一个独立文件夹。通过**模型连接**接入 DeepSeek，进入**副业档案**保存第一条记录，就可以生成策略。客户端使用 AppKit 和 WebKit，为所选工作区启动仅本机可访问的服务。
+
+### macOS 或 Linux 浏览器
 
 ```sh
-node src/cli.js --root "$project" run "找出项目的主入口，并解释启动流程"
+node src/web.js --root /path/to/your/venture
 ```
 
-审批、拒绝或续跑时，沿用同一个工作区和模型配置。执行 `node src/cli.js --help` 查看全部命令。未完成的任务可用 `resume <会话 ID>` 续跑。已完成的会话可用 `resume <会话 ID> "下一项任务"` 开始下一轮。
+打开 [127.0.0.1:4173](http://127.0.0.1:4173)。在启动前设置 `DEEPSEEK_API_KEY`，默认接入 `deepseek-flash`。兼容服务可用 `HARNESS_BASE_URL`、`HARNESS_MODEL` 和服务所需的 `HARNESS_API_KEY` 配置。没有配置模型时，可以记档案，也可以体验固定流程的演示对话。想在空目录里试，可以用 `node src/web.js --root "$(mktemp -d)" --demo`。
 
-## 嵌入自己的应用
+## Harness 怎么支撑这个助手
 
-```js
-import { createHarness, demoProvider } from './src/index.js';
+- **做长任务时，每一步都有存档。** 界面会在运行中更新已保存的任务步骤与工具结果。模型请求失败后，可以从已保存的会话继续。
+- **规划改动由用户决定。** 规划任务只允许提议修改自己的策略文件。批准时，运行时会比对现有文件，避免覆盖等待期间发生的改动。
+- **同一套运行时可以处理两类任务。** 副业规划读取本次提供的记录和上一版策略。通用工作区对话还可以读本地文本、拆任务、委派只读助手。
+- **模型和工具可以替换。** 支持 DeepSeek、兼容 Chat Completions 的模型服务和自定义适配器。JavaScript 项目可通过 `createHarness` 嵌入并注册工具。
 
-const harness = await createHarness({
-  root: process.cwd(),
-  provider: demoProvider(),
-});
+模型和工具扩展参考了 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)，任务计划与只读委派参考了 [Deep Agents](https://github.com/langchain-ai/deepagents)，可审批写入参考了 [OpenCode](https://opencode.ai/docs/permissions/)。
 
-const session = await harness.run('生成演示文档');
-console.log(session.id, session.status, session.pending?.id);
-```
+## 数据放在哪里
 
-自定义模型适配器实现 `complete({ messages, tools })`，返回 Chat Completions 格式的 assistant 消息。自定义工具通过 `createHarness({ tools })` 注册，提供 `description`、JSON Schema `parameters` 和 `run(input)`。工具使用宿主应用的权限，适合设计成只读、可重试的操作。用 `inspect(id)` 读取会话，用 `decide(id, approvalId, 'approve')` 批准文件变更，第三个参数换成 `'reject'` 即可拒绝。
+副业档案和会话保存在工作区的 `.harness/`，获批的规划以 Markdown 保存在当前目录。如果工作区是 Git 仓库，请仅在你打算分享时才提交这些个人内容。生成策略时，近期记录和上一版部分内容会发送给当前模型。更新由你发起，没有后台定时任务。优势和机会需要用真实行为、客户反馈和实验结果验证。
 
-## 工作区与会话
-
-v0.1 面向单用户和可信的本地工作区。接入远程模型时，模型服务商可能收到 Agent 读到的项目文本。文件工具拒绝路径穿越、符号链接和部分常见凭据路径。每次审批支持在已有目录内创建或替换一个不超过 32 KB 的 UTF-8 文件。
-
-运行时在会话创建时加载工作区根目录的 `AGENTS.md`，保留当前轮和历史预算内最多三轮完整对话，并截断较大的工具结果。会话和待审批文本保存在 `.harness/`，请把它加入工作区的 `.gitignore`。如果进程终止后留下空的 `.json.lock` 目录，确认没有 Harness 进程在运行，再用 `rmdir` 移除该空锁并续跑。
-
-## 开发与贡献
+## 参与开发
 
 ```sh
 node --test
+node src/cli.js --help
 ```
 
-测试覆盖跨进程审批、文件冲突、工作区边界、只读委派、模型消息格式和会话恢复。欢迎附上可复现任务或演示轨迹提交问题。模型兼容和工具接口的改动也欢迎在 Issue 里讨论。
+测试覆盖文件审批、工作区边界、会话恢复、逐行差异、档案持久化和实时检查点。欢迎提交能复现的问题，也欢迎分享匿名案例，告诉我们哪类规划看着合理却难以执行。
 
 [MIT 许可证](LICENSE)

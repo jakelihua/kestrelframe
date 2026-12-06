@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KestrelFrame</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><i></i></span>KestrelFrame</a>
+      <div class="workspace-nav">
+        <button id="portfolio-button" class="new" type="button"><span aria-hidden="true">◇</span> 副业档案</button>
+        <button id="new" class="new" type="button"><span aria-hidden="true">＋</span> 新建会话</button>
+      </div>
+      <div class="history">
+        <h2>会话历史</h2>
+        <label class="sr-only" for="session-search">搜索会话</label>
+        <input id="session-search" type="search" autocomplete="off" placeholder="搜索会话…" spellcheck="false">
+        <nav id="sessions" aria-label="会话历史"></nav>
+      </div>
+      <footer class="workspace">
+        <span class="folder-icon" aria-hidden="true"></span>
+        <div><p>当前工作区</p><strong id="workspace-name">正在连接</strong></div>
+      </footer>
+    </aside>
+    <main>
+      <header class="top">
+        <div class="top-heading"><h1 id="view-title">副业档案</h1><p id="session-state" class="state" role="status">新会话</p></div>
+        <div id="model" class="model">正在连接</div>
+      </header>
+      <div id="scroll" class="scroll">
+        <div id="feed" class="feed" aria-live="polite" hidden></div>
+        <div id="portfolio" class="portfolio"></div>
+      </div>
+      <p id="error" class="error page-error" role="alert" hidden></p>
+      <div id="input-area" class="input-area" hidden>
+        <form id="composer">
+          <label class="sr-only" for="prompt">输入消息</label>
+          <textarea id="prompt" rows="2" maxlength="16000" placeholder="描述一个目标，或问问当前项目…" required></textarea>
+          <div class="composer-bottom">
+            <p id="hint" class="hint"><kbd>Enter</kbd> 发送 · <kbd>Shift + Enter</kbd> 换行</p>
+            <button class="primary" id="send" type="submit">发送</button>
+          </div>
+        </form>
+      </div>
+    </main>
+    <aside class="activity" aria-label="运行详情">
+      <h2>运行详情</h2>
+      <section class="detail"><h3>任务计划</h3><div id="plan"></div></section>
+      <section class="detail"><h3>执行轨迹</h3><div id="events"></div></section>
+    </aside>
+  </div>
+</body>
+</html>

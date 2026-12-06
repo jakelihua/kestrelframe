@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { link, lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { link, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 export async function atomicWrite(path, content, { mode = 0o600, create = false } = {}) {
@@ -34,7 +34,30 @@ export function createStore(root) {
     return join(directory, id + '.json');
   }
 
+  const journal = join(directory, 'side-hustle.json');
+
   return {
+    async loadJournal() {
+      await prepare();
+      try {
+        const info = await lstat(journal);
+        if (!info.isFile() || info.nlink !== 1) throw new Error('副业档案必须是真实文件。');
+        return JSON.parse(await readFile(journal, 'utf8'));
+      } catch (error) {
+        if (error.code === 'ENOENT') return [];
+        throw error;
+      }
+    },
+    async saveJournal(entries) {
+      await prepare();
+      await atomicWrite(journal, JSON.stringify(entries, null, 2) + '\n');
+    },
+    async list() {
+      await prepare();
+      return (await readdir(directory, { withFileTypes: true }))
+        .filter((entry) => entry.isFile() && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.json$/.test(entry.name))
+        .map((entry) => entry.name.slice(0, -5));
+    },
     async withLock(id, operation) {
       const lock = file(id) + '.lock';
       await prepare();

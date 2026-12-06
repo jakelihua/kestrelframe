@@ -1,108 +1,84 @@
-# Local Harness
+# KestrelFrame
 
-**A local agent runtime for work you can inspect, approve, and resume.**
+**Build your side hustle from evidence, one small experiment at a time.**
 
 [简体中文](README.zh-CN.md) · [MIT License](LICENSE)
 
-Give a model a project directory and a task. Local Harness handles the loop around it: tool calls, working context, task plans, and checkpoints. Agents can read project files and delegate focused investigation. When they propose a file change, you see the before and after in your terminal. The run pauses until you decide, then continues from the same session.
+Good side-hustle ideas rarely arrive as a complete business plan. They show up as the task people keep asking you to do, a workaround you built one evening, a skill you use without thinking, or a small test that taught you what customers actually care about. KestrelFrame helps you capture those signals, spot patterns across them, and turn a promising direction into something you can test this week.
 
-Local Harness ships as a CLI and an embeddable JavaScript SDK. It runs on Node.js 22+ on macOS and Linux with zero npm dependencies.
+KestrelFrame is an open-source desktop side-hustle copilot backed by a local agent runtime. It keeps a workspace journal, drafts an evidence-linked strengths profile, and proposes a living action plan that you can review and update as new results come in.
 
-## Try it in 30 seconds
+## What makes it different
 
-```sh
-git clone https://github.com/jakelihua/local-harness.git
-cd local-harness
-demo_root="$(mktemp -d)"
-node src/cli.js --root "$demo_root" --demo run "Create a demo document"
-```
-
-The bundled demo uses a deterministic provider and needs no API key. The first command prints a **session ID**, an **approval ID**, and the proposed contents of `harness-demo.md`. Replace the example IDs below with the ones in your terminal.
-
-```sh
-session_id='SESSION_ID'
-approval_id='APPROVAL_ID'
-
-node src/cli.js --root "$demo_root" show "$session_id"
-node src/cli.js --root "$demo_root" --demo approve "$session_id" "$approval_id"
-node src/cli.js --root "$demo_root" trace "$session_id"
-cat "$demo_root/harness-demo.md"
-```
-
-Use `reject` in place of `approve` to return the decision to the agent without writing the proposed file.
-
-## What the runtime handles
-
-| Capability | Behavior |
+| You bring | KestrelFrame helps you turn it into |
 | --- | --- |
-| **Durable sessions** | Checkpoint messages, tool calls, plans, and approval state in the workspace. Resume a failed model call or continue after a step limit. |
-| **Reviewed edits** | Stage the full contents of one text file at a time. Review the before and after, then approve or reject. A content hash protects against overwriting changes made while approval was pending. |
-| **Isolated delegation** | A helper investigates a focused task in its own conversation. Its tool access is limited to listing and reading workspace files. The parent receives its findings. |
-| **Inspectable runs** | Follow model steps, tool outcomes, and approval decisions with `trace`. |
-| **Extensible providers and tools** | Use DeepSeek, a tool-capable Chat Completions endpoint, or your own JavaScript adapter. Register project-specific tools through the SDK. |
+| A scattered list of ideas, work examples, conversations and results | A persistent journal with numbered entries you can return to |
+| Things you do well but seldom think of as skills | A strengths profile that links observations to journal entries and flags hypotheses that need testing |
+| Too many directions and too little time | A short list of options with a prospective audience, their problem, existing evidence, and remaining gaps |
+| A plan that tends to go stale | A seven-day experiment, a 30-day route, and a review point for deciding what to continue, adjust, or drop |
+
+For example, suppose coworkers repeatedly ask you to clean up reports. One person reuses a template you made, and another asks whether it works for their team. An evidence-based plan might identify workflow simplification as a strength and suggest testing a template with three potential users. Their feedback becomes the next journal entry and the reason to keep going or change course.
+
+## The workflow
 
 ```mermaid
 flowchart LR
-    Task[Task] --> Runtime[Local Harness]
-    Runtime <-->|Messages and tool calls| Model[Model provider]
-    Runtime --> Reads[Workspace reads and planning]
-    Runtime --> Helper[Read-only helper]
-    Runtime --> Proposal[File proposal]
-    Proposal --> Review{Human decision}
-    Review -->|Approve| Write[Verify and write file]
-    Review -->|Reject| Resume[Resume session]
-    Write --> Resume
-    Resume --> Runtime
-    Runtime --> Store[Local checkpoints and events]
+    Capture["Capture ideas, experience, feedback, and results"] --> Profile["Find evidence-backed strengths"]
+    Profile --> Plan["Draft a small experiment and a 30-day plan"]
+    Plan --> Review{"Review the file changes"}
+    Review -->|Approve| Try["Run the experiment"]
+    Review -->|Reject| Profile
+    Try --> Capture
 ```
 
-The extension interfaces draw on [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). The task plan and isolated delegation draw on [Deep Agents](https://github.com/langchain-ai/deepagents), and interactive approvals draw on [OpenCode](https://opencode.ai/docs/permissions/). This repository contains an independent implementation.
+1. **Capture what happened.** Add an idea, a concrete example, something someone told you, or the result of an experiment. Entries have stable IDs, so you can see what a profile claim is based on.
+2. **Generate or refresh your strategy.** The agent uses recent entries and the previous approved strategy. It proposes a single file, `side-hustle-strategy.md`. You can also ask for a fresh proposal when saving an entry.
+3. **Review the changes.** Read the line-by-line additions and removals, expand the full file if needed, and approve or reject the proposal. The workspace file only changes after approval.
+4. **Bring back the results.** Record what you tried and what happened. New entries mark the current strategy as ready for review, so you can revisit earlier assumptions.
 
-## Connect a model
+## Run it
 
-For the DeepSeek API, set `DEEPSEEK_API_KEY` in your environment. The default model is `deepseek-flash`. Override it with `HARNESS_MODEL`.
+### macOS desktop
+
+Install Node.js 22+ and the macOS Command Line Tools, then build the native client.
 
 ```sh
-project=/path/to/project
-node src/cli.js --root "$project" --deepseek run "Read the project and propose a focused README improvement"
+git clone https://github.com/jakelihua/local-harness.git kestrelframe
+cd kestrelframe
+sh desktop/build.sh "$PWD/KestrelFrame.app"
+open "$PWD/KestrelFrame.app"
 ```
 
-For a compatible service, set `HARNESS_BASE_URL`, `HARNESS_MODEL`, and `HARNESS_API_KEY` if the service requires authentication. Include any URL prefix such as `/v1`. The adapter appends `/chat/completions`. The model should support tool calling.
+Choose **打开工作区** to open a dedicated folder for your venture. Use **模型连接** to connect DeepSeek, then open **副业档案** to add an entry and generate a strategy. The client uses AppKit and WebKit and launches the loopback service for the selected workspace.
+
+### Browser on macOS or Linux
 
 ```sh
-node src/cli.js --root "$project" run "Find the main entry point and explain how it works"
+node src/web.js --root /path/to/your/venture
 ```
 
-Use the same workspace and provider settings when approving, rejecting, or resuming. Run `node src/cli.js --help` for the full command list. Use `resume <session-id>` to retry an unfinished turn or `resume <session-id> "Next task"` to continue a completed session.
+Open [127.0.0.1:4173](http://127.0.0.1:4173). Set `DEEPSEEK_API_KEY` in the environment before starting to enable strategy generation. The default DeepSeek model is `deepseek-flash`. A tool-capable compatible endpoint can use `HARNESS_BASE_URL`, `HARNESS_MODEL`, and, if required, `HARNESS_API_KEY`. With no provider configured, you can still record entries and use the scripted chat demo. For a quick local trial, launch against a temporary directory with `node src/web.js --root "$(mktemp -d)" --demo`.
 
-## Embed with JavaScript
+## The harness underneath
 
-```js
-import { createHarness, demoProvider } from './src/index.js';
+- **Run state survives the window.** The CLI, web workspace, and desktop app use the same checkpoint format. The interface can show persisted steps while a task is running. A failed model call can be retried from the saved session.
+- **File writes have an explicit gate.** The runtime records the proposal, checks the underlying file before applying an approval, and sends the result back into the conversation. The strategy workflow can propose changes to its strategy file only.
+- **Purpose-specific loops share the same runtime.** A general conversation can inspect project text, keep a task plan, and delegate read-only research within the workspace. The strategy workflow exposes a smaller tool set and works from the entries and previous strategy provided to it.
+- **Providers and tools can be extended.** Use DeepSeek, an OpenAI Chat Completions-compatible service, or a custom provider. JavaScript callers can embed `createHarness` and register their own tools.
 
-const harness = await createHarness({
-  root: process.cwd(),
-  provider: demoProvider(),
-});
+The provider and tool boundaries draw on [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), isolated delegation and planning draw on [Deep Agents](https://github.com/langchain-ai/deepagents), and review gates draw on [OpenCode](https://opencode.ai/docs/permissions/).
 
-const session = await harness.run('Create a demo document');
-console.log(session.id, session.status, session.pending?.id);
-```
+## Workspace and privacy
 
-A custom provider implements `complete({ messages, tools })` and returns a Chat Completions assistant message. Register tools in `createHarness({ tools })` as entries with a `description`, JSON Schema `parameters`, and a `run(input)` function. Custom tools run with the host application's privileges and should be read-only and safe to retry. Use `inspect(id)` to load state and `decide(id, approvalId, 'approve')` or `'reject'` to resolve a file proposal.
+This release is for one person using a trusted local workspace. Journal entries and session data are saved under `.harness/`. The approved plan is a Markdown file in that workspace. If the workspace is a Git repository, keep those paths out of commits unless you intend to share them. When you generate a strategy, the model provider receives recent journal entries and a bounded excerpt of the previous plan. There is no background schedule. Treat strengths and opportunities as hypotheses to test. The app does not verify market demand or project income for you.
 
-## Workspace behavior
-
-Local Harness v0.1 is designed for a single user running it against a trusted local workspace. A remote model provider can receive the project text that the agent reads. The workspace tools reject traversal, symbolic links, and some common credential paths. File proposals create or replace one UTF-8 file of up to 32 KB in an existing directory.
-
-The runtime loads the workspace's `AGENTS.md` at session creation. It retains the current turn and up to three prior complete turns within a historical character budget, and truncates oversized tool results. Sessions and proposed text are stored under `.harness/`. Add that directory to the workspace's `.gitignore`. If a terminated process leaves an empty `.json.lock` directory behind, confirm no Harness process is running, remove that empty lock with `rmdir`, and resume the session.
-
-## Development
+## Develop
 
 ```sh
 node --test
+node src/cli.js --help
 ```
 
-The test suite exercises cross-process approval, edit conflicts, workspace boundaries, delegation, provider message formatting, and session recovery. Bug reports with a reproducible task or demo trace are welcome. Open an issue to discuss changes to provider compatibility or the tool API.
+The suite covers approvals, workspace boundaries, session recovery, review diffs, journal persistence, and live checkpoints. To help improve KestrelFrame, open an issue with a reproducible workflow or an anonymized example of a plan that was hard to act on.
 
 [MIT License](LICENSE)

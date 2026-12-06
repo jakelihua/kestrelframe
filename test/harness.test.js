@@ -136,6 +136,7 @@ test('兼容 API 转换请求并可从模型错误续跑', async (t) => {
         } }] });
       }
       assert.equal(body.messages.at(-2).reasoning_content, 'provider context');
+      assert.equal(body.messages.at(-2).tool_calls[0].id, body.messages.at(-1).tool_call_id);
       assert.equal(JSON.parse(body.messages.at(-1).content).ok, true);
       return Response.json({ choices: [{ message: answer('成功') }] });
     },

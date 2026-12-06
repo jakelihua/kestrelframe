@@ -2,3 +2,4 @@ node_modules/
 .harness/
 .env
 .env.*
+/side-hustle-strategy.md

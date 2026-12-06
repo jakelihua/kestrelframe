@@ -3,15 +3,15 @@ import { parseArgs } from 'node:util';
 import { compatibleProvider, createHarness, demoProvider } from './index.js';
 import { validateSessionId } from './store.js';
 
-const usage = `Local Harness
+const usage = `KestrelFrame
 
 用法
-  local-harness run "任务"
-  local-harness resume <会话 ID> ["下一项任务"]
-  local-harness show <会话 ID>
-  local-harness trace <会话 ID>
-  local-harness approve <会话 ID> <审批 ID>
-  local-harness reject <会话 ID> <审批 ID>
+  kestrelframe run "任务"
+  kestrelframe resume <会话 ID> ["下一项任务"]
+  kestrelframe show <会话 ID>
+  kestrelframe trace <会话 ID>
+  kestrelframe approve <会话 ID> <审批 ID>
+  kestrelframe reject <会话 ID> <审批 ID>
 
 选项
   --root <路径>   工作区目录，默认为当前目录

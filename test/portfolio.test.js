@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { createSideHustle } from '../src/side-hustle.js';
+import { reviewDiff } from '../web/diff.js';
+
+test('逐行审查展示行号、增删和末尾换行变化', () => {
+  assert.deepEqual(reviewDiff('one\nold\nlast\n', 'one\nnew\nlast'), {
+    added: 2,
+    removed: 2,
+    rows: [
+      { type: 'same', text: 'one\n', before: 1, after: 1 },
+      { type: 'remove', text: 'old\n', before: 2 },
+      { type: 'remove', text: 'last\n', before: 3 },
+      { type: 'add', text: 'new\n', after: 2 },
+      { type: 'add', text: 'last', after: 3 },
+    ],
+  });
+  assert.equal(reviewDiff('a\n'.repeat(501), 'b\n'.repeat(501)), null);
+  assert.equal(reviewDiff(null, 'new\n').rows[0].after, 1);
+});
+
+test('档案并发时防止丢数据，并从上次批准的规划出发', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'kestrelframe-journal-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const dossier = await createSideHustle(root);
+  const results = await Promise.allSettled([
+    dossier.add({ type: 'idea', text: '用工作流模板解决重复填报' }),
+    dossier.add({ type: 'feedback', text: '两位同事问我能否把模板分享给他们' }),
+  ]);
+  assert.ok(results.some(({ status }) => status === 'fulfilled'));
+  for (const [index, item] of results.entries()) {
+    if (item.status === 'rejected') {
+      assert.match(item.reason.message, /正在运行/);
+      await dossier.add({ type: 'review', text: '补记 #' + index });
+    }
+  }
+  const persisted = await (await createSideHustle(root)).inspect();
+  assert.deepEqual(persisted.entries.map(({ id }) => id), [1, 2]);
+  const prompt = await dossier.prompt();
+  assert.equal(prompt.strategyRevision, 2);
+  assert.match(prompt.prompt, /不要编造市场数据/);
+  assert.match(prompt.prompt, /kestrelframe-journal:2/);
+});
+
+test('Web 实时发送存档检查点，规划受限并在审批后才可读', { timeout: 10000 }, async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'kestrelframe-web-'));
+  const gate = Promise.withResolvers();
+  let requests = 0;
+  let completion;
+  const model = createServer(async (req, res) => {
+    let payload = '';
+    for await (const chunk of req) payload += chunk;
+    const body = JSON.parse(payload);
+    requests++;
+    if (requests === 1) {
+      assert.deepEqual(body.tools.map((tool) => tool.function.name), ['update_plan', 'propose_file']);
+      assert.match(body.messages.at(-1).content, /PRIVATE_EVIDENCE/);
+      await gate.promise;
+      completion = {
+        content: null,
+        tool_calls: [{
+          id: 'proposal', type: 'function',
+          function: { name: 'propose_file', arguments: JSON.stringify({ path: 'side-hustle-strategy.md', content: '## 优势画像\n见记录 #1' }) },
+        }],
+        reasoning_content: 'PRIVATE_REASONING',
+      };
+    } else {
+      assert.equal(JSON.parse(body.messages.at(-1).content).data.status, 'written');
+      completion = { content: '已写入规划。' };
+    }
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ choices: [{ message: completion }] }));
+  });
+  model.listen(0, '127.0.0.1');
+  await once(model, 'listening');
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../src/web.js', import.meta.url)), '--root', root, '--port', '0'], {
+    env: { ...process.env, HARNESS_BASE_URL: 'http://127.0.0.1:' + model.address().port, HARNESS_API_KEY: '', HARNESS_MODEL: 'mock-portfolio' },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  t.after(async () => {
+    gate.resolve();
+    child.kill();
+    model.close();
+    model.closeAllConnections();
+    await rm(root, { recursive: true, force: true });
+  });
+  const [ready] = await once(child.stdout, 'data');
+  const base = String(ready).match(/http:\/\/127\.0\.0\.1:\d+/)[0];
+  const headers = { 'X-Local-Harness': '1', 'Content-Type': 'application/json' };
+  const saved = await fetch(base + '/api/side-hustle', { method: 'POST', headers, body: JSON.stringify({ type: 'experience', text: 'PRIVATE_EVIDENCE' }) });
+  assert.equal(saved.status, 201);
+  const run = await fetch(base + '/api/side-hustle/plan', { method: 'POST', headers: { ...headers, Accept: 'application/x-ndjson' } });
+  const reader = run.body.getReader();
+  const first = new TextDecoder().decode((await reader.read()).value);
+  assert.match(first, /"type":"checkpoint"/);
+  assert.match(first, /"status":"running"/);
+  assert.doesNotMatch(first, /PRIVATE_EVIDENCE/);
+  gate.resolve();
+  let stream = first;
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    stream += new TextDecoder().decode(value);
+  }
+  assert.doesNotMatch(stream, /PRIVATE_EVIDENCE|PRIVATE_REASONING/);
+  const done = JSON.parse(stream.trimEnd().split('\n').at(-1)).session;
+  assert.equal(done.status, 'waiting_approval');
+  assert.match(done.pending.after, /^<!-- kestrelframe-journal:1 -->/);
+  assert.equal((await (await fetch(base + '/api/side-hustle', { headers })).json()).strategy, null);
+  const resolved = await fetch(base + '/api/sessions/' + done.id + '/decision', {
+    method: 'POST', headers, body: JSON.stringify({ approvalId: done.pending.id, decision: 'approve' }),
+  });
+  assert.equal((await resolved.json()).status, 'completed');
+  assert.match(await readFile(join(root, 'side-hustle-strategy.md'), 'utf8'), /优势画像/);
+  const final = await (await fetch(base + '/api/side-hustle', { headers })).json();
+  assert.deepEqual(final.strategy, { revision: 1, content: '## 优势画像\n见记录 #1' });
+});
