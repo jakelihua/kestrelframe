@@ -59,6 +59,18 @@ node src/web.js --root /path/to/your/venture
 
 模型和工具扩展参考了 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)，任务计划与只读委派参考了 [Deep Agents](https://github.com/langchain-ai/deepagents)，可审批写入参考了 [OpenCode](https://opencode.ai/docs/permissions/)。
 
+## 研究依据与产品实验
+
+KestrelFrame 用研究决定该验证什么。产品要验证的问题是，一条有记录的真实经历，能不能变成一个用户做得完、做完后知道该继续还是调整的小实验。
+
+| 产品设计 | 研究来源 |
+| --- | --- |
+| 从手里的技能、材料和能联系到的人出发，先设可承受的时间和现金上限。 | [Sarasvathy 的效果推理理论（2001）](https://www.jstor.org/stable/259121) |
+| 在开做之前写出要验证的假设、要观察的行为，以及什么结果意味着该停下来。 | [Camuffo 等人的随机试验](https://doi.org/10.1287/mnsc.2018.3249)及[更大规模的 2024 年复现](https://doi.org/10.1002/smj.3580)。复现研究也提示了合理停止错误方向的价值。 |
+| 给第一步设一个具体触发点，到了那个时刻就知道做什么。 | [Gollwitzer 与 Sheeran 的执行意图元分析（2006）](https://doi.org/10.1016/S0065-2601%2806%2938002-1) |
+
+[实验日志](experiments/README.md)记录了对照方案和采纳门槛。案例覆盖无人回复、说喜欢却没实际使用、反复使用却没付费等情形。首轮中，改进版给出具体启动条件的案例从 **0/6 升至 3/6**，把时间分配和现金上限都写进本周实验的案例从 **1/6 升至 3/6**。它也曾擅自推定两组联系人重合，因此暂不替换默认版本。本轮检查的是生成结果，实际用户会不会去做，要用后续试用另外验证。
+
 ## 界面设计参考
 
 工作台的布局参考 [Shadcn Admin](https://shadcn-admin.netlify.app/)，规划标签的键盘交互参考 [Radix Tabs](https://www.radix-ui.com/primitives/docs/components/tabs)，档案统计卡参考 [Tremor](https://www.tremor.so/)。策略默认打开本周实验。另一个标签收纳优势、方向、长期路线和完整原稿。

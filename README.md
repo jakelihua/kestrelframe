@@ -69,6 +69,18 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173). Set `DEEPSEEK_API_KEY` in the envi
 
 The provider and tool boundaries draw on [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), isolated delegation and planning draw on [Deep Agents](https://github.com/langchain-ai/deepagents), and review gates draw on [OpenCode](https://opencode.ai/docs/permissions/).
 
+## Research and product experiments
+
+KestrelFrame uses research to choose what to test. The core product question is whether a documented experience can lead to a small action that produces better evidence for the next decision.
+
+| Design choice | Research it draws on |
+| --- | --- |
+| Start from the user's existing skills, people and tools. Set an upper limit on time and cash before choosing an experiment. | [Sarasvathy's effectuation theory (2001)](https://www.jstor.org/stable/259121) |
+| Describe the assumption, the behavior to observe, and what happens if the result falls short. | [Camuffo et al.'s randomized study](https://doi.org/10.1287/mnsc.2018.3249) and [larger 2024 replication](https://doi.org/10.1002/smj.3580). The replication gives a reason to value well-founded stops as well as continuations. |
+| Pair a plan with a specific moment to begin and an action to take then. | [Gollwitzer and Sheeran's meta-analysis of implementation intentions (2006)](https://doi.org/10.1016/S0065-2601%2806%2938002-1) |
+
+The [experiment log](experiments/README.md) records the paired test protocol and decision rule. It includes cases with no replies, positive comments without real use, and repeated use without payment. In the first pilot, the candidate improved concrete start cues from **0/6 to 3/6** and complete weekly budgets from **1/6 to 3/6**. It also made an unsupported assumption about who was in the test group. The default planner stays as it is while we test a narrower revision. This evaluation concerns generated plans. Whether people act on them requires a user study.
+
 ## Interface references
 
 The dashboard layout draws on [Shadcn Admin](https://shadcn-admin.netlify.app/), keyboard interaction follows the patterns in [Radix Tabs](https://www.radix-ui.com/primitives/docs/components/tabs), and the journal summary draws on [Tremor](https://www.tremor.so/). The strategy opens on the current experiment. A second tab groups the strengths profile, other directions, longer plan, and original text.

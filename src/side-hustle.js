@@ -37,7 +37,7 @@ export async function createSideHustle(root) {
         return entry;
       });
     },
-    async prompt() {
+    async prompt({ brief = '' } = {}) {
       const entries = await store.loadJournal();
       if (!entries.length) throw new Error('请先保存一条副业记录。');
       const latest = [];
@@ -62,6 +62,7 @@ export async function createSideHustle(root) {
         '优先给出可以立即行动的内容。整份规划尽量控制在 1500 个汉字以内，用短段落和条目，7 天实验的总工时不能超过用户给出的每周上限，不得倍增该上限。',
         '只需用 propose_file 提交一个文件 ' + strategyPath + '。第一行必须精确为 <!-- kestrelframe-journal:' + revision + ' -->。',
         '随后用 Markdown 写：## 优势画像、## 方向排序、## 7 天验证、## 30 天路线、## 下一次复盘。不要修改其它文件。',
+        ...(brief ? [brief] : []),
         '上一版策略：\n' + JSON.stringify(previous),
         '最近的用户记录（含稳定编号）：\n' + latest.join('\n'),
       ].join('\n\n');
