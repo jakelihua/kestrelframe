@@ -2,7 +2,7 @@
 
 **Build your side hustle from evidence, one small experiment at a time.**
 
-[简体中文](README.zh-CN.md) · [Harness evaluation](#long-context-and-recovery) · [Build log](docs/build-log.md#english-summary) · [MIT License](LICENSE)
+[简体中文](README.zh-CN.md) · [Harness design and evaluation](#long-context-and-recovery) · [Build log](docs/build-log.md#english-summary) · [MIT License](LICENSE)
 
 [**Download for macOS (v0.8.1)**](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-macOS-arm64.zip) · [Try the offline HTML demo](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-Activity-Mock.html) · [Release notes](https://github.com/jakelihua/kestrelframe/releases/tag/v0.8.1)
 
@@ -74,9 +74,21 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173). Set `DEEPSEEK_API_KEY` in the envi
 - **Purpose-specific loops share the same runtime.** A general conversation can inspect project text, keep a task plan, and delegate read-only research within the workspace. The strategy workflow exposes a smaller tool set and works from the entries and previous strategy provided to it.
 - **Providers and tools can be extended.** Use DeepSeek, an OpenAI Chat Completions-compatible service, or a custom provider. JavaScript callers can embed `createHarness` and register their own tools.
 
-The provider and tool boundaries draw on [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), isolated delegation and planning draw on [Deep Agents](https://github.com/langchain-ai/deepagents), and review gates draw on [OpenCode](https://opencode.ai/docs/permissions/).
+Provider adapters, tool registration, and the agent loop have separate interfaces. DeepSeek Harness documents a comparable separation between its runtime, tools, and service implementations. [DeepSeek Harness package architecture](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/README.md)
 
 ### Long context and recovery
+
+#### Design rationale
+
+- **Trim history at turn boundaries.** Liu et al. found that even long-context models can struggle to retrieve evidence from the middle of an input. LangGraph documents trimming the model input while retaining full conversation state. KestrelFrame selects recent turns as complete units so tool calls and their results stay together. [Lost in the Middle (TACL 2024)](https://aclanthology.org/2024.tacl-1.9/) · [LangGraph message trimming](https://docs.langchain.com/oss/python/langgraph/add-memory#trim-messages)
+- **Isolate delegated work.** Deep Agents gives subagents their own context and returns their findings to the main agent. KestrelFrame gives a helper a separate message list and read-only tools, keeping intermediate file reads out of the parent conversation. [Deep Agents subagents](https://docs.langchain.com/oss/python/deepagents/subagents#why-use-subagents)
+- **Store lasting information outside the context window.** Anthropic's structured note-taking pattern persists information and reads it back when needed. KestrelFrame stores user-confirmed journal entries and approved plans in the workspace, then loads a bounded set of recent entries and an excerpt of the prior plan. Stable entry IDs let users trace recommendations back to their source. [Anthropic context engineering guide](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents#structured-note-taking)
+- **Limit tool output while preserving protocol fields.** Anthropic identifies raw tool output as a candidate for reducing context. KestrelFrame returns a marked preview for oversized results. DeepSeek Chat Completions requires an assistant's `tool_calls` to be followed by matching tool messages, so the preview replaces only the result body, and the runtime keeps the execution queue separate from message history. [Anthropic context engineering guide](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents#compaction) · [DeepSeek tool calling protocol](https://api-docs.deepseek.com/guides/tool_calls/#inserting-tool-calls-mid-conversation)
+- **Resume from durable checkpoints.** LangGraph documents checkpoints for thread state, fault recovery, and human intervention. KestrelFrame persists the session and pending calls at execution boundaries, then resumes from that state. File writes follow an approval pattern comparable to OpenCode's `ask` rule. Before writing, the runtime checks the file again for changes made during the wait. [LangGraph persistence](https://docs.langchain.com/oss/python/langgraph/persistence) · [OpenCode permissions](https://opencode.ai/docs/permissions/#actions)
+
+The turn, record, and character limits below are KestrelFrame defaults. The current experiments measure input size and check recovery behavior. Evidence retention and answer quality across different thresholds remain open evaluation questions.
+
+#### Verification
 
 | Mechanism | What we verified |
 | --- | --- |

@@ -2,7 +2,7 @@
 
 **把零散的点子、做过的事和真实反馈，变成一条你能走下去的副业路线。**
 
-[English](README.md) · [Harness 验证结果](#长上下文与任务恢复) · [制作日志](docs/build-log.md) · [MIT 许可证](LICENSE)
+[English](README.md) · [Harness 设计与验证](#长上下文与任务恢复) · [制作日志](docs/build-log.md) · [MIT 许可证](LICENSE)
 
 [**下载 macOS 客户端（v0.8.1）**](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-macOS-arm64.zip) · [体验离线 HTML 演示](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-Activity-Mock.html) · [版本说明](https://github.com/jakelihua/kestrelframe/releases/tag/v0.8.1)
 
@@ -64,9 +64,21 @@ node src/web.js --root /path/to/your/venture
 - **同一套运行时可以处理两类任务。** 副业规划读取本次提供的记录和上一版策略。通用工作区对话还可以读本地文本、拆任务、委派只读助手。
 - **模型和工具可以替换。** 支持 DeepSeek、兼容 Chat Completions 的模型服务和自定义适配器。JavaScript 项目可通过 `createHarness` 嵌入并注册工具。
 
-模型和工具扩展参考了 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)，任务计划与只读委派参考了 [Deep Agents](https://github.com/langchain-ai/deepagents)，可审批写入参考了 [OpenCode](https://opencode.ai/docs/permissions/)。
+模型适配、工具注册和 Agent 执行循环各有独立接口。这一设计可对照 DeepSeek Harness 为运行时、工具和服务实现设置的扩展边界。[DeepSeek Harness 包结构](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/README.md)
 
 ### 长上下文与任务恢复
+
+#### 设计依据
+
+- **历史窗口按完整轮次裁剪。** Liu 等人发现，即使模型支持长上下文，关键信息位于输入中段时，检索表现也可能下降。LangGraph 文档给出了保留完整存档、在调用模型前裁剪输入的做法。KestrelFrame 从最近一轮向前选取完整历史，保留同一轮内的工具调用与结果配对。[Lost in the Middle（TACL 2024）](https://aclanthology.org/2024.tacl-1.9/) · [LangGraph 消息裁剪](https://docs.langchain.com/oss/python/langgraph/add-memory#trim-messages)
+- **委派任务使用独立上下文。** Deep Agents 用隔离的子 Agent 承担多步探索，主 Agent 只接收结论。KestrelFrame 给子 Agent 单独的消息序列和只读工具，避免把文件读取的中间结果带回主对话。[Deep Agents 子 Agent](https://docs.langchain.com/oss/python/deepagents/subagents#why-use-subagents)
+- **长期信息放在对话窗口之外。** Anthropic 的结构化笔记方案把需要延续的信息保存在上下文之外，再在后续任务中读入。KestrelFrame 将用户确认的副业记录和获批规划保存到工作区，每次更新时按预算读取近期记录和上一版规划。规划引用稳定的记录编号，用户可以回查建议的依据。[Anthropic 上下文工程指南](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents#structured-note-taking)
+- **限制工具结果正文，保留协议字段。** Anthropic 把原始工具输出列为可精简的上下文来源。KestrelFrame 将超长结果变为带截断标记的预览。DeepSeek Chat Completions 要求助手的 `tool_calls` 后紧跟逐项匹配的工具消息，因此裁剪仅作用于正文，执行队列也独立于消息历史。[Anthropic 上下文工程指南](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents#compaction) · [DeepSeek 工具调用协议](https://api-docs.deepseek.com/guides/tool_calls/#inserting-tool-calls-mid-conversation)
+- **任务恢复依靠持久化检查点。** LangGraph 的持久化文档将检查点用于跨轮状态、故障恢复和人工介入。KestrelFrame 在执行边界保存会话和待处理调用，恢复时从存档继续。文件写入借鉴 OpenCode 的 `ask` 审批机制，并在批准时重新校验文件内容，防止覆盖等待期间的改动。[LangGraph 持久化](https://docs.langchain.com/oss/python/langgraph/persistence) · [OpenCode 权限规则](https://opencode.ai/docs/permissions/#actions)
+
+下表中的轮数、条数和字符上限是 KestrelFrame 的工程默认值。现有实验验证了输入体积与恢复行为，不同阈值下的历史信息保留与回答质量还有待比较。
+
+#### 验证结果
 
 | 机制 | 验证结果 |
 | --- | --- |
