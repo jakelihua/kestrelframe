@@ -121,12 +121,15 @@ async function handle(req, res) {
     if (req.method === 'POST') {
       const input = await body(req);
       if (input.source !== undefined) {
-        const { sessionId, turn } = input.source ?? {};
+        const { sessionId, turn, turns = [turn] } = input.source ?? {};
         const session = await harness.inspect(sessionId);
-        if (session.mode !== 'coach' || !Number.isSafeInteger(turn) || !session.turns[turn]?.messages.some(({ role }) => role === 'user')) {
+        if (session.mode !== 'coach' || !Array.isArray(turns) || !turns.length || turns.at(-1) !== turn
+          || turns.some((index, offset) => !Number.isSafeInteger(index) || index < 0
+            || (offset > 0 && index <= turns[offset - 1])
+            || !session.turns[index]?.messages.some(({ role }) => role === 'user'))) {
           throw new Error('未找到这条访谈记录的来源。');
         }
-        input.source = { sessionId, turn };
+        input.source = { sessionId, turn, ...(turns.length > 1 && { turns }) };
       }
       return reply(res, 201, await sideHustle.add(input));
     }

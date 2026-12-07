@@ -29,7 +29,8 @@ const eventTime = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2
 const eventLabels = {
   'session.created': '创建会话', 'turn.started': '开始任务', 'turn.resumed': '继续任务',
   'model.completed': '模型响应', 'model.error': '模型失败', 'tool.started': '开始执行工具', 'tool.completed': '工具完成',
-  'helper.tool': '子代理调用', 'approval.requested': '请求审批', 'approval.decided': '记录审批',
+  'helper.tool': '子代理调用', 'helper.model.completed': '子代理模型响应',
+  'approval.requested': '请求审批', 'approval.decided': '记录审批',
   'approval.resolved': '处理审批', 'turn.completed': '完成任务', 'turn.step_limit': '达到步数上限',
 };
 
@@ -260,7 +261,7 @@ function formatted(text) {
   return body;
 }
 
-function message({ role, content, turn }, offerCapture = false) {
+function message({ role, content, turn }, captureStatus) {
   const card = element('article', 'message ' + role);
   const body = role === 'user' ? element('p', 'text', content) : formatted(content);
   const name = element('p', 'role');
@@ -272,26 +273,20 @@ function message({ role, content, turn }, offerCapture = false) {
   }
   name.append(role === 'user' ? '你' : 'KestrelFrame');
   card.append(name, body);
-  if (offerCapture) {
-    const source = { sessionId: current.id, turn };
-    const saved = dossier.entries.some((entry) => entry.source?.sessionId === source.sessionId && entry.source.turn === source.turn);
-    if (saved) card.append(element('p', 'saved-evidence', '已存入档案'));
-    else card.append(button('存为一条经历', 'message-action', () => openCapture(source)));
+  if (captureStatus === 'saved') card.append(element('p', 'saved-evidence', '已存入档案'));
+  if (captureStatus === 'available') {
+    card.append(button('存这条经历', 'message-action', () => openCapture([{ turn, content }])));
   }
   return card;
 }
 
-function openCapture(source) {
-  captureSource = source;
-  const previousTurn = dossier.entries.reduce((turn, entry) => (
-    entry.source?.sessionId === source.sessionId && entry.source.turn < source.turn
-      ? Math.max(turn, entry.source.turn) : turn
-  ), -1);
-  const excerpts = current.messages.filter(({ role, turn }) => role === 'user' && turn > previousTurn && turn <= source.turn);
+function openCapture(excerpts) {
+  const turns = excerpts.map(({ turn }) => turn);
+  captureSource = { sessionId: current.id, turn: turns.at(-1), ...(turns.length > 1 && { turns }) };
   byId('capture-text').value = excerpts.map(({ content }) => content.trim()).join('\n\n');
   byId('capture-instructions').textContent = excerpts.length > 1
-    ? '已合并这次对话中尚未存档的 ' + excerpts.length + ' 条发言。可以编辑，留下这段经历和你的限制。'
-    : '可以编辑这段原话，再把它保存到档案。';
+    ? '已选中本次对话的 ' + excerpts.length + ' 条未存档发言，将合并成一条经历。保存前可以编辑。'
+    : '只保存你选中的这一条发言。保存前可以编辑。';
   byId('capture-error').hidden = true;
   updateCaptureLength();
   captureDialog.showModal();
@@ -404,13 +399,26 @@ function approval(pending) {
     if (after?.action) summary.append(row(firstPlan ? '先做什么' : '建议改为', after.action));
     else if (currentWeek) summary.append(row('本周安排', currentWeek.text));
     else summary.append(row('先做什么', '草案没有明确第一步，请展开原稿核对。'));
-    for (const [key, label] of [['budget', '时间与成本'], ['signal', '观察什么'], ['reason', '为什么调整'], ['condition', '继续条件'], ['stop', '停止或调整']]) {
+    for (const [key, label] of [['budget', '时间与成本'], ['signal', '观察什么'], ['evidence', '沿用证据'], ['reason', '为什么调整'], ['condition', '继续条件'], ['stop', '停止或调整']]) {
       if (after?.[key]) summary.append(row(label, after[key]));
     }
     if (before?.condition && after?.condition && before.condition !== after.condition) {
       summary.append(row('原继续条件', before.condition));
     }
     if (summary.childElementCount) card.append(summary);
+    const previousRecords = new Set(citedRecords(pending.before || ''));
+    const sources = dossier.entries.filter(({ id }) => previousRecords.has(id) && id <= previousRevision);
+    if (sources.length) {
+      const details = element('details', 'disclosure');
+      details.append(element('summary', '', '核对上一版的原始证据'));
+      for (const entry of sources) {
+        const source = element('details', 'approval-evidence');
+        source.append(element('summary', '', '记录 #' + entry.id + ' · ' + categories[entry.type]),
+          element('p', '', entry.text));
+        details.append(source);
+      }
+      card.append(details);
+    }
   }
 
   const review = reviewDiff(pending.before, pending.after);
@@ -976,8 +984,10 @@ function renderRunDetails() {
     const kind = event.type === 'approval.resolved' && event.ok && event.decision === 'approve'
       ? '已批准并写入'
       : eventLabels[event.type] || event.type;
+    const usage = [['input', '输入'], ['output', '输出'], ['cacheHit', '缓存命中'], ['cacheMiss', '缓存未命中']]
+      .filter(([key]) => event.usage?.[key] !== undefined).map(([key, label]) => label + ' ' + event.usage[key]);
     return {
-      title: [kind, tools[event.name] || event.name || event.path, event.ok === false && '未成功'].filter(Boolean).join(' · '),
+      title: [kind, tools[event.name] || event.name || event.path, usage.length && usage.join(' / ') + ' Token', event.ok === false && '未成功'].filter(Boolean).join(' · '),
       state: event.ok === false || event.type === 'model.error' ? 'error'
         : (event.type.startsWith('approval.') || event.type === 'tool.started' ? 'approval' : 'done'),
       time: event.time,
@@ -1024,11 +1034,22 @@ function render(scrollToEnd = false) {
     if (chatMode === 'coach') welcome.append(element('p', 'welcome-example', '例如：我把一份很长的说明整理成了一页使用指南。'));
     feed.append(welcome);
   }
-  const latestUser = current?.messages.findLast((item) => item.role === 'user');
+  const canCapture = !busy && current?.mode === 'coach';
+  const savedTurns = new Set(canCapture ? dossier.entries
+    .filter(({ source }) => source?.sessionId === current.id)
+    .flatMap(({ source }) => source.turns ?? [source.turn]) : []);
+  const unsaved = [];
   if (!(current?.mode === 'strategy' && current.pending)) {
     for (const item of current?.messages || []) {
-      feed.append(message(item, !busy && chatMode === 'coach' && item === latestUser));
+      if (canCapture && item.role === 'user') {
+        const saved = savedTurns.has(item.turn);
+        if (!saved) unsaved.push(item);
+        feed.append(message(item, saved ? 'saved' : 'available'));
+      } else feed.append(message(item));
     }
+  }
+  if (unsaved.length > 1) {
+    feed.append(button('合并存档（' + unsaved.length + ' 条）', 'secondary', () => openCapture(unsaved)));
   }
   if (outgoing) feed.append(message({ role: 'user', content: outgoing }));
   prompt.placeholder = chatMode === 'coach' ? (isWelcome ? '讲一个真实的小例子…' : '继续聊这个例子…')
@@ -1043,11 +1064,27 @@ function render(scrollToEnd = false) {
   else if (current && current.status !== 'completed') {
     const outcome = element('section', 'approval');
     outcome.append(element('h2', '', labels[current.status] || '会话未结束'));
-    if (current.error) outcome.append(element('p', 'error', current.error));
+    if (current.status === 'model_error') {
+      const strategy = current.mode === 'strategy';
+      const approved = strategy && current.events.some((event) => event.type === 'approval.resolved'
+        && event.decision === 'approve' && event.ok);
+      const message = approved ? '规划已经保存。模型还没完成最后的回复，可以查看规划或继续原任务。'
+        : strategy ? '这次规划生成暂停了。档案和已有规划都已保留，可以从上次保存的进度继续。'
+        : '模型暂时没有完成回复。你的消息已保存，可以继续原任务。';
+      const notice = element('p', 'subhead', message);
+      notice.setAttribute('role', 'status');
+      outcome.append(notice);
+      if (approved) outcome.append(button('查看已保存的规划', 'secondary', () => openDocument('experiment')));
+    }
     if (current.status === 'running') {
       outcome.append(button('刷新状态', 'secondary', () => perform(async () => setCurrent(await api('/' + current.id)))));
     }
-    outcome.append(button('继续原任务', 'secondary', retry));
+    outcome.append(button('继续原任务', current.status === 'model_error' ? 'primary' : 'secondary', retry));
+    if (current.error) {
+      const details = element('details', 'disclosure');
+      details.append(element('summary', '', '查看错误详情'), element('p', 'error', current.error));
+      outcome.append(details);
+    }
     feed.append(outcome);
   }
 

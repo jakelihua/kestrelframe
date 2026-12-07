@@ -45,6 +45,7 @@ export function experimentSummary(content) {
     condition: /^(?:继续|进入下一阶段|继续条件)(?:\s*[（(][^)）]*[)）])?$/,
     stop: /^(?:停止|止损|停止或调整|停止\/调整|停止条件)(?:\s*[（(][^)）]*[)）])?$/,
     reason: /^(?:为什么调整|调整依据|本次改动依据|相较上一版|对上一版的说明)$/,
+    evidence: /^沿用证据$/,
   };
   const result = { text: experiment.text };
   let field;

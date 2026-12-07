@@ -139,6 +139,9 @@ test('Web 实时发送存档检查点，规划受限并在审批后才可读', {
       assert.match(body.messages[0].content, /interview coach/);
       completion = { content: '别人最近一次是为了什么来找你？' };
     } else if (requests === 1) {
+      res.destroy();
+      return;
+    } else if (requests === 2) {
       assert.deepEqual(body.tools.map((tool) => tool.function.name), ['update_plan', 'propose_file']);
       assert.match(body.messages.at(-1).content, /PRIVATE_EVIDENCE/);
       await gate.promise;
@@ -189,7 +192,13 @@ test('Web 实时发送存档检查点，规划受限并在审批后才可读', {
     stream += new TextDecoder().decode(value);
   }
   assert.doesNotMatch(stream, /PRIVATE_EVIDENCE|PRIVATE_REASONING/);
-  const done = JSON.parse(stream.trimEnd().split('\n').at(-1)).session;
+  const stopped = JSON.parse(stream.trimEnd().split('\n').at(-1)).session;
+  assert.equal(stopped.status, 'model_error');
+  assert.match(stopped.error, /fetch failed/);
+  assert.equal((await (await fetch(base + '/api/side-hustle', { headers })).json()).entries[0].text, 'PRIVATE_EVIDENCE');
+  const resumed = await fetch(base + '/api/sessions/' + stopped.id + '/resume', { method: 'POST', headers, body: '{}' });
+  const done = await resumed.json();
+  assert.equal(done.id, stopped.id);
   assert.equal(done.status, 'waiting_approval');
   assert.match(done.pending.after, /^<!-- kestrelframe-journal:1 -->/);
   assert.equal((await (await fetch(base + '/api/side-hustle', { headers })).json()).strategy, null);
@@ -219,6 +228,25 @@ test('Web 实时发送存档检查点，规划受限并在审批后才可读', {
   const journal = (await (await fetch(base + '/api/side-hustle', { headers })).json()).entries;
   assert.equal(journal.length, 2);
   assert.deepEqual(journal.at(-1).source, source);
+  for (let index = 1; index <= 3; index++) {
+    const response = await fetch(base + '/api/sessions/' + interview.id + '/resume', {
+      method: 'POST', headers, body: JSON.stringify({ prompt: '访谈补充 ' + index }),
+    });
+    assert.equal((await response.json()).status, 'completed');
+  }
+  const capture = (turn, turns) => fetch(base + '/api/side-hustle', {
+    method: 'POST', headers, body: JSON.stringify({
+      type: 'experience', text: '手动确认的更多摘录', source: { sessionId: interview.id, turn, turns },
+    }),
+  });
+  const batch = await capture(3, [1, 3]);
+  assert.equal(batch.status, 201);
+  const batchEntry = await batch.json();
+  assert.deepEqual(batchEntry.source, { sessionId: interview.id, turn: 3, turns: [1, 3] });
+  assert.equal((await (await capture(3, [1, 3])).json()).id, batchEntry.id);
+  assert.match((await (await capture(1)).json()).error, /有发言已存档/);
+  assert.match((await (await capture(8, [2, 8])).json()).error, /未找到这条访谈记录的来源/);
+  assert.equal((await capture(2)).status, 201);
   const result = await fetch(base + '/api/side-hustle/result', {
     method: 'POST', headers, body: JSON.stringify({
       requestId: randomUUID(), planHash: final.strategy.hash,
@@ -269,6 +297,27 @@ test('副业访谈跨轮保持单问指导和无工具权限', async (t) => {
   assert.equal(resumed.status, 'completed');
   assert.equal(resumed.mode, 'coach');
   assert.equal(calls, 2);
+});
+
+test('更新规划把上一版引用的历史证据和新实验结果放进同一提示词', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'kestrelframe-evidence-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const dossier = await createSideHustle(root);
+  await dossier.add({ type: 'experience', text: '模拟经历：主管已经拿旧提纲面了两人，随后回来问怎么评分。录用结果未知。' });
+  for (let index = 0; index < 24; index++) {
+    await dossier.add({ type: 'idea', text: '补记 ' + index });
+  }
+  await writeFile(join(root, 'side-hustle-strategy.md'), '<!-- kestrelframe-journal:25 -->\n## 优势画像\n主管使用过旧提纲 #1。\n');
+  const { strategy } = await dossier.inspect();
+  await dossier.recordResult({
+    requestId: randomUUID(), planHash: strategy.hash,
+    action: '用虚构回答自测新版评分表', outcome: '两次评分不一致，新版没有第三方试用',
+  });
+  const { prompt } = await dossier.prompt();
+  assert.match(prompt, /"id":1,.*主管已经拿旧提纲面了两人/);
+  assert.match(prompt, /"id":26,.*新版没有第三方试用/);
+  assert.match(prompt, /不得把新版尚未试用写成旧提纲从未使用/);
+  assert.equal([...prompt.matchAll(/^{"id":/gm)].length, 20);
 });
 
 test('实验结果关联已批准快照，避免重复记录，并作为新证据进入规划', async (t) => {

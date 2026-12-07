@@ -14,7 +14,7 @@ export function compatibleProvider({ baseUrl, apiKey, model, thinking, fetch: re
         signal: AbortSignal.timeout(90_000),
       });
       if (!response.ok) throw new Error('模型服务返回 HTTP ' + response.status);
-      const { choices } = await response.json();
+      const { choices, usage } = await response.json();
       const message = choices?.[0]?.message;
       if (!message || (typeof message.content !== 'string' && !message.tool_calls?.length)) {
         throw new Error('模型服务返回了无效消息。');
@@ -24,6 +24,7 @@ export function compatibleProvider({ baseUrl, apiKey, model, thinking, fetch: re
         content: message.content ?? null,
         ...(message.tool_calls?.length && { tool_calls: message.tool_calls }),
         ...(typeof message.reasoning_content === 'string' && { reasoning_content: message.reasoning_content }),
+        ...(usage && { usage }),
       };
     },
   };

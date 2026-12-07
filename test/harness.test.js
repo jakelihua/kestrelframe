@@ -130,12 +130,15 @@ test('兼容 API 转换请求并可从模型错误续跑', async (t) => {
       count++;
       if (count === 1) return new Response(null, { status: 503 });
       if (count === 2) {
-        return Response.json({ choices: [{ message: {
+        return Response.json({ usage: {
+          prompt_tokens: 34, completion_tokens: 9, prompt_cache_hit_tokens: 24, prompt_cache_miss_tokens: 10,
+        }, choices: [{ message: {
           ...calls(call('plan', 'update_plan', { items: [{ title: 'Read project', status: 'done' }] })),
           reasoning_content: 'provider context',
         } }] });
       }
       assert.equal(body.messages.at(-2).reasoning_content, 'provider context');
+      assert.equal(body.messages.at(-2).usage, undefined);
       assert.equal(body.messages.at(-2).tool_calls[0].id, body.messages.at(-1).tool_call_id);
       assert.equal(JSON.parse(body.messages.at(-1).content).ok, true);
       return Response.json({ choices: [{ message: answer('成功') }] });
@@ -146,6 +149,9 @@ test('兼容 API 转换请求并可从模型错误续跑', async (t) => {
   assert.equal(failed.status, 'model_error');
   const resumed = await harness.resume(failed.id);
   assert.equal(resumed.status, 'completed', resumed.error);
+  assert.deepEqual(resumed.events.find(({ usage }) => usage)?.usage, {
+    input: 34, output: 9, cacheHit: 24, cacheMiss: 10,
+  });
   assert.equal(resumed.plan[0].status, 'done');
 });
 

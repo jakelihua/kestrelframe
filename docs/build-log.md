@@ -71,6 +71,12 @@ Use case: illustration-story. Create a premium square landscape illustration ass
 
 用原来的技师规划复查了首屏。另起空白工作区，用 DeepSeek V4 Pro 走完两轮对话、保存经历、采纳首案、记录一条仅确认收到的虚构结果、采纳新版并回到记录图核对。该次的新方案只跟进一位已回复的人，继续检查是否实际用过。
 
+## HR 样例 · 更新路线时保留旧证据
+
+用真实 DeepSeek 和虚构 HR 经历走了两版规划。第一轮体验里，保存入口默认合并整段发言，首案出现一次连接失败，新版又把旧提纲已被用于面试写成了未知。现在可单独保存任意一条发言，也可合并尚未存档的发言。生成失败时会说明已保存的进度，并提供续跑入口。新版审批可展开上一版引用的原始记录。提示词优先带入新结果和仍被引用的历史证据，用具体行为区分旧材料的使用、新材料的自查和未知的业务结果。
+
+回归测试覆盖首条模型请求断开后从同一会话继续、重复存档，以及超出近期窗口的证据随复盘进入提示词。实模复跑核对到三项事实都出现在新版草案中。服务商返回的输入、输出和缓存 Token 已随会话保存，用于后续同条件对照。
+
 ## English summary
 
 KestrelFrame began as a local agent harness with durable sessions, tool adapters, read-only delegation, and reviewed file edits. A desktop prototype made it possible to test the whole workflow with a real model. The project then centered on side hustles: record experiences, form evidence-backed strength hypotheses, run one small experiment, and bring the result back into the journal.
@@ -82,5 +88,7 @@ The weekly experiment now has a result action. It records what the user did and 
 Feedback on the dashboard led to a three-entry desktop workspace and a single-column experiment. Planning evidence and run details open on demand. A live synthetic walkthrough saved a result, compared the proposed next action with the previous one, approved the update, and checked the original result in the journal.
 
 The next iteration made the recommended direction and first action visible together, with a four-week timeline below and journal links in the analysis. Saving a result preserves the action and what was observed. Later milestones still depend on the evidence.
+
+A synthetic HR walkthrough with a live model exposed ambiguous chat capture, a poor recovery message, and an update that lost an observed action. Capture now supports saving a single message or merging unsaved messages. Strategy updates bring forward selected cited records, expose their original text at approval time, and log provider-reported token counts for later comparison.
 
 The first research-informed paired pilot improved concrete start cues and weekly budget coverage, but also invented a relationship between contact groups. The default stayed unchanged. The next experiment will focus on grounding and on whether people actually start and finish their experiments. The public fixtures are synthetic. [Protocol and results](../experiments/README.md)

@@ -185,6 +185,8 @@ textarea::placeholder { color: #657068; }
 .disclosure { margin-top: 15px; }
 summary { width: max-content; max-width: 100%; }
 .disclosure > summary { color: var(--accent); font-weight: 630; font-size: .87rem; }
+.approval-evidence { margin: 10px 0 0 12px; font-size: .85rem; }
+.approval-evidence p { margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .plan-reference { margin-top: 15px; }
 .plan-reference h3 { margin-bottom: 6px; font-size: .93rem; }
 .update-actions { display: flex; gap: 7px; flex-wrap: wrap; }
