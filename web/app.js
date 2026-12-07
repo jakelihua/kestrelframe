@@ -1,4 +1,5 @@
 import { reviewDiff } from './diff.js';
+import { accountUnavailable, reloadAccount, showAccount } from './account.js';
 import { actionRoute, citedRecords, experimentSummary, experimentWarning, resultFacts } from './strategy.js';
 
 const byId = (id) => document.getElementById(id);
@@ -37,6 +38,7 @@ const eventLabels = {
 };
 
 let current;
+let signedIn;
 let sessions = [];
 let busy = false;
 let outgoing = '';
@@ -76,6 +78,7 @@ function button(text, className, onClick) {
 
 async function request(path, data) {
   const headers = { 'X-Local-Harness': '1' };
+  if (signedIn) headers['X-Kestrel-Workspace'] = signedIn.id;
   if (data !== undefined) {
     headers['Content-Type'] = 'application/json';
     headers.Accept = 'application/x-ndjson';
@@ -88,6 +91,7 @@ async function request(path, data) {
     return readRun(response);
   }
   const result = await response.json();
+  if (signedIn && (response.status === 401 || result.code === 'ACCOUNT_CHANGED')) reloadAccount();
   if (!response.ok) throw new Error(result.error);
   return result;
 }
@@ -129,7 +133,10 @@ async function readRun(response) {
       buffer = records.pop();
       for (const record of records) {
         const update = JSON.parse(record);
-        if (update.type === 'error') throw new Error(update.error);
+        if (update.type === 'error') {
+          if (update.code === 'ACCOUNT_CHANGED') reloadAccount();
+          throw new Error(update.error);
+        }
         if (update.type === 'done') return update.session;
         if (update.type === 'checkpoint') {
           setCurrent(update.session);
@@ -145,6 +152,10 @@ async function readRun(response) {
   }
 }
 
+function lastSessionKey() {
+  return signedIn ? 'last-session:' + signedIn.id : 'last-session';
+}
+
 function setCurrent(session) {
   if (current?.id !== session?.id) {
     byId('run-tools').open = false;
@@ -152,8 +163,8 @@ function setCurrent(session) {
   }
   current = session;
   if (current) chatMode = current.mode;
-  if (current) localStorage.setItem('last-session', current.id);
-  else localStorage.removeItem('last-session');
+  if (current) localStorage.setItem(lastSessionKey(), current.id);
+  else localStorage.removeItem(lastSessionKey());
 }
 
 async function refresh() {
@@ -1527,12 +1538,29 @@ byId('composer').addEventListener('submit', (event) => {
   }, draft);
 });
 
-try {
-  await Promise.all([refresh(), loadPortfolio()]);
-  const last = localStorage.getItem('last-session');
-  if (sessions.some(({ id, status }) => id === last && status !== 'completed')) setCurrent(await api('/' + last));
-  if (location.hash === '#route') page = 'experiment';
-} catch (error) {
-  showError(error.message);
+async function launch() {
+  let config;
+  try {
+    config = await request('/api/account');
+  } catch (error) {
+    accountUnavailable(error.message);
+    return;
+  }
+  signedIn = config.account;
+  if (config.mode === 'accounts') {
+    showAccount(config, request);
+    if (!signedIn) return;
+  }
+  byId('workspace-shell').hidden = false;
+  try {
+    await Promise.all([refresh(), loadPortfolio()]);
+    const last = localStorage.getItem(lastSessionKey());
+    if (sessions.some(({ id, status }) => id === last && status !== 'completed')) setCurrent(await api('/' + last));
+    if (location.hash === '#route') page = 'experiment';
+  } catch (error) {
+    showError(error.message);
+  }
+  render(true);
 }
-render(true);
+
+await launch();

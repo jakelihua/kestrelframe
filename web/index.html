@@ -8,7 +8,41 @@
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <div class="shell">
+  <section id="account-panel" class="account-page" aria-labelledby="account-title" hidden>
+    <div class="account-card">
+      <div class="account-copy">
+        <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><i></i></span>KestrelFrame</a>
+        <h1 id="account-title">登录工作台</h1>
+        <p id="account-description" class="subhead"></p>
+        <form id="account-form" method="post" action="/api/account/login" hidden>
+          <fieldset id="account-fields" aria-label="账号信息">
+            <label for="account-name">用户名</label>
+            <input id="account-name" name="username" required minLength="3" maxLength="32" autocomplete="username" spellcheck="false" autocapitalize="none">
+            <div class="account-code" hidden>
+              <label for="account-code">邀请码或密码重置码</label>
+              <input id="account-code" name="code" autocomplete="off" maxLength="64" spellcheck="false" autocapitalize="none" disabled>
+            </div>
+            <label for="account-password">密码</label>
+            <div class="account-password">
+              <input id="account-password" name="password" type="password" maxLength="128" aria-describedby="account-password-hint" autocomplete="current-password" required>
+              <button id="account-reveal" type="button" class="text-button" aria-label="显示密码">显示</button>
+            </div>
+            <p id="account-password-hint" class="muted" hidden>至少 12 个字符。</p>
+            <button class="primary" id="account-submit" type="submit">登录</button>
+            <div class="account-options">
+              <button id="account-register" type="button" class="text-button" hidden>创建账号</button>
+              <button id="account-activate" type="button" class="text-button">使用邀请码</button>
+              <button id="account-back" type="button" class="text-button" hidden>返回登录</button>
+            </div>
+          </fieldset>
+        </form>
+        <p id="account-error" class="error" role="alert" hidden></p>
+        <a id="account-retry" class="secondary" href="/" hidden>重新连接</a>
+      </div>
+      <div class="account-art" aria-hidden="true"></div>
+    </div>
+  </section>
+  <div class="shell" id="workspace-shell" hidden>
     <aside class="sidebar">
       <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><i></i></span>KestrelFrame</a>
       <nav class="workspace-nav" aria-label="工作台">
@@ -28,7 +62,9 @@
       <footer class="workspace">
         <span class="folder-icon" aria-hidden="true"></span>
         <strong id="workspace-name">正在连接</strong>
+        <button id="account-logout" class="text-button" type="button" hidden>退出登录</button>
       </footer>
+      <p id="account-notice" class="error" role="alert" hidden></p>
     </aside>
     <main id="main">
       <header class="top">

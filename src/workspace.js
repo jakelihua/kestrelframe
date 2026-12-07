@@ -4,7 +4,7 @@ import { constants } from 'node:fs';
 import { join } from 'node:path';
 
 const MAX_BYTES = 32_000;
-const privateName = /^(?:\.git|\.harness|node_modules|\.env(?:\..*)?|\.npmrc|\.ssh|.*\.(?:pem|key|p12))$/i;
+const privateName = /^(?:\.git|\.harness|\.kestrelframe-accounts|node_modules|\.env(?:\..*)?|\.npmrc|\.ssh|.*\.(?:pem|key|p12))$/i;
 const digest = (value) => createHash('sha256').update(value).digest('hex');
 
 export async function createWorkspace(directory) {

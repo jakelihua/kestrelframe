@@ -57,6 +57,23 @@ node src/web.js --root /path/to/your/venture
 
 打开 [127.0.0.1:4173](http://127.0.0.1:4173)。在启动前设置 `DEEPSEEK_API_KEY`，默认接入 `deepseek-flash`。兼容服务可用 `HARNESS_BASE_URL`、`HARNESS_MODEL` 和服务所需的 `HARNESS_API_KEY` 配置。没有配置模型时，可以记档案，也可以体验固定流程的演示对话。想在空目录里试，可以用 `node src/web.js --root "$(mktemp -d)" --demo`。
 
+### 自托管账号模式
+
+账号模式允许用户自行注册、登录，在各自的私人工作区里探索想法、积累档案、生成规划，也可以使用工作区 Agent。账号模式需要支持内置 SQLite 的 Node.js 22.13 或更新版本。桌面端和 `--root` 本地模式依然可以直接打开工作区。
+
+```sh
+node src/web.js --accounts "$HOME/.kestrelframe/server"
+```
+
+打开 [127.0.0.1:4173](http://127.0.0.1:4173)，点击「创建账号」。模型由自托管者使用与本地模式相同的环境变量配置。启动时加上 `--invite-only` 可改为邀请制。管理员可在同一数据目录里签发邀请码或密码重置码，48 小时有效，各只能使用一次。重置后工作区保留，原登录会话失效。
+
+```sh
+node src/invite.js create alex --accounts "$HOME/.kestrelframe/server"
+node src/invite.js reset alex --accounts "$HOME/.kestrelframe/server"
+```
+
+跨设备访问时，在 HTTPS 反向代理后启动单个 KestrelFrame 实例，并添加 `--public-origin https://your-domain.example`。代理负责 TLS，保留公开的 `Host` 和浏览器 `Origin`，将请求转发至 `127.0.0.1:4173`，并关闭响应缓冲以保留流式更新。域名、证书和数据备份由自托管者管理。
+
 ## Harness 怎么支撑这个助手
 
 - **做长任务时，每一步都有存档。** 界面会在运行中更新已保存的任务步骤与工具结果。模型请求失败后，可以从已保存的会话继续。
@@ -112,7 +129,11 @@ KestrelFrame 用研究决定该验证什么。产品要验证的问题是，一�
 
 ## 数据放在哪里
 
-副业档案和会话保存在工作区的 `.harness/`，获批的规划以 Markdown 保存在当前目录。如果工作区是 Git 仓库，请仅在你打算分享时才提交这些个人内容。生成策略时，选中的记录、长档案目录与按需读出的原文、上一版规划的部分内容会发送给当前模型。更新由你发起，没有后台定时任务。优势和机会需要用真实行为、客户反馈和实验结果验证。
+副业档案和会话保存在工作区的 `.harness/`，获批的规划以 Markdown 保存。本地模式使用你选中的目录。账号模式把账号库和每个用户的工作区保存在配置目录的 `.kestrelframe-accounts/` 下，服务端按登录身份确定每次请求可以访问的工作区。
+
+密码使用加盐 scrypt 保存。服务端只保存登录令牌的摘要，退出时撤销登录，令牌最长有效 7 天。配置公开 HTTPS 地址后，Cookie 启用 Secure、HttpOnly 和 SameSite。[OWASP 密码存储指南](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) · [OWASP 会话管理指南](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+
+生成策略时，选中的记录、长档案目录与按需读出的原文、上一版规划的部分内容会发送给当前实例配置的模型。更新由你发起。优势和机会需要用真实行为、客户反馈和实验结果验证。
 
 ## 参与开发
 

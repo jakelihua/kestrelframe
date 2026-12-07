@@ -95,6 +95,12 @@ Use case: illustration-story. Create a premium square landscape illustration ass
 
 在 1280 和 390 像素宽度用模拟 HR 档案检查原文、搜索、审批与记录图。另用 DeepSeek 跑模拟教师案例，从选中发言存档、等待草案、审批到记录结果，再核对关联规划与原始对话。用模拟服务返回一次 HTTP 503，确认档案可读，同一会话续跑后到达待审批。
 
+## 账号模式 · 让每个人拥有自己的工作区
+
+自托管实例可以启用账号模式，让用户自行注册和登录，也可以选择邀请制。登录身份由服务端校验，副业档案、策略、会话和工作区文件都保存在各自的目录。桌面端继续直接打开本地目录。
+
+用两个模拟账号验证互相看不到档案、不能代批草案、不能恢复对方的任务，生成提示词也只读取本账号的记录。浏览器中实际跑了 DeepSeek 规划、人工审批、退出、换账号和重新登录，还验证了通用 Agent 能读取本账号的文件。另测一次性邀请码的并发使用、密码重置撤销会话，以及配置 HTTPS 时的 Cookie。
+
 ## English summary
 
 KestrelFrame began as a local agent harness with durable sessions, tool adapters, read-only delegation, and reviewed file edits. A desktop prototype made it possible to test the whole workflow with a real model. The project then centered on side hustles: record experiences, form evidence-backed strength hypotheses, run one small experiment, and bring the result back into the journal.
@@ -114,3 +120,5 @@ A separate acceptance run exposed two evidence overclaims. Plans now match the g
 The first research-informed paired pilot improved concrete start cues and weekly budget coverage, but also invented a relationship between contact groups. The default stayed unchanged. The next experiment will focus on grounding and on whether people actually start and finish their experiments. The public fixtures are synthetic. [Protocol and results](../experiments/README.md)
 
 The eight-screen design brought the analysis and its original evidence into one wide-screen view, added text and ID search to the journal, and placed the latest feedback alongside the approval comparison. A simulated teacher completed the first-plan workflow with DeepSeek. A separate HTTP 503 drill verified that the same run could resume and reach approval.
+
+Self-hosted instances now support self-service accounts with a separate workspace for each user. The two-account regression checks journal, prompt, session, result, and approval isolation. A live browser walkthrough verified signup, DeepSeek planning, approval, account switching, and local-mode access.

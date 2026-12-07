@@ -67,6 +67,23 @@ node src/web.js --root /path/to/your/venture
 
 Open [127.0.0.1:4173](http://127.0.0.1:4173). Set `DEEPSEEK_API_KEY` in the environment before starting to enable strategy generation. The default DeepSeek model is `deepseek-flash`. A tool-capable compatible endpoint can use `HARNESS_BASE_URL`, `HARNESS_MODEL`, and, if required, `HARNESS_API_KEY`. With no provider configured, you can still record entries and use the scripted chat demo. For a quick local trial, launch against a temporary directory with `node src/web.js --root "$(mktemp -d)" --demo`.
 
+### Self-hosted accounts
+
+Use account mode to let people register their own usernames and sign in to private workspaces. Each account can explore ideas, build its own journal and plan, and use the Agent tools in its own workspace. Account mode uses Node.js 22.13+ with built-in SQLite. The desktop app and the `--root` command still open a local workspace directly.
+
+```sh
+node src/web.js --accounts "$HOME/.kestrelframe/server"
+```
+
+Open [127.0.0.1:4173](http://127.0.0.1:4173) and choose **创建账号**. The host configures the model with the same environment variables as the local app. Add `--invite-only` to require one-time codes. From the same checkout and against the same data directory, the host can issue an invitation or reset a password. Codes expire after 48 hours. A redeemed reset code keeps the workspace and revokes previous sign-ins.
+
+```sh
+node src/invite.js create alex --accounts "$HOME/.kestrelframe/server"
+node src/invite.js reset alex --accounts "$HOME/.kestrelframe/server"
+```
+
+For access from other devices, place one KestrelFrame process behind an HTTPS reverse proxy and add `--public-origin https://your-domain.example`. The proxy terminates TLS, preserves the public `Host` and browser `Origin`, and forwards to `127.0.0.1:4173`. Disable response buffering for the streamed run updates. The host supplies the domain, TLS configuration, and data backups.
+
 ## The harness underneath
 
 - **Run state survives the window.** The CLI, web workspace, and desktop app use the same checkpoint format. The interface can show persisted steps while a task is running. A failed model call can be retried from the saved session.
@@ -122,7 +139,11 @@ The **Activity Chart** shows the latest experiment result first and marks dates 
 
 ## Workspace and privacy
 
-This release is for one person using a trusted local workspace. Journal entries and session data are saved under `.harness/`. The approved plan is a Markdown file in that workspace. If the workspace is a Git repository, keep those paths out of commits unless you intend to share them. When you generate a strategy, the model provider receives selected journal entries, any long-journal previews and records fetched on demand, and a bounded excerpt of the previous plan. There is no background schedule. Treat strengths and opportunities as hypotheses to test. The app does not verify market demand or project income for you.
+Journal entries and Agent sessions are saved under `.harness/` inside the active workspace. The approved plan is a Markdown file in that workspace. Local mode uses the selected folder. Account mode keeps the account database and per-user workspaces under `.kestrelframe-accounts/` in the configured data directory. The server derives the workspace from the signed-in account for each request.
+
+Passwords use salted scrypt. The server stores hashed session tokens, revokes them on logout, and expires them after seven days. Public-origin mode uses a Secure, HttpOnly, SameSite cookie. [OWASP Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) · [OWASP Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+
+When you generate a strategy, the host's model provider receives selected journal entries, any long-journal previews and records fetched on demand, and a bounded excerpt of the previous plan. Updates start when you request them. Treat strengths and opportunities as hypotheses to test with real actions and feedback.
 
 ## Develop
 
