@@ -5,6 +5,7 @@ const form = byId('account-form');
 const error = byId('account-error');
 let changes;
 let navigating = false;
+let checking = false;
 
 export function reloadAccount() {
   if (navigating) return;
@@ -28,6 +29,33 @@ export function accountUnavailable(message) {
   byId('account-retry').hidden = false;
 }
 
+async function checkAccount(id, request, conceal = false) {
+  if (conceal) document.body.classList.add('account-checking');
+  if (document.hidden || checking || navigating) return;
+  checking = true;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const status = await request('/api/account', undefined, { signal: controller.signal });
+    if (status.account?.id !== id) {
+      reloadAccount();
+      return;
+    }
+    if (!navigating) {
+      panel.hidden = true;
+      if (!document.hidden) document.body.classList.remove('account-checking');
+    }
+  } catch (failure) {
+    if (!navigating) {
+      document.body.classList.add('account-checking');
+      accountUnavailable(controller.signal.aborted ? '登录状态检查超时。' : failure.message);
+    }
+  } finally {
+    clearTimeout(timeout);
+    checking = false;
+  }
+}
+
 export function showAccount(config, request) {
   if (config.mode === 'accounts') {
     if (typeof BroadcastChannel === 'function') {
@@ -41,6 +69,11 @@ export function showAccount(config, request) {
     });
   }
   if (config.account) {
+    const recheck = () => checkAccount(config.account.id, request, true);
+    window.addEventListener('focus', recheck);
+    document.addEventListener('visibilitychange', recheck);
+    if (document.hidden) recheck();
+    setInterval(() => checkAccount(config.account.id, request), 15000);
     const logout = byId('account-logout');
     logout.hidden = false;
     const notice = byId('account-notice');

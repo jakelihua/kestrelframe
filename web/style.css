@@ -31,6 +31,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 a { color: inherit; }
 p, h1, h2, h3, h4, dl, dd { margin: 0; }
 .shell { display: grid; grid-template-columns: 218px minmax(0, 1fr); height: 100dvh; }
+.account-checking #workspace-shell, .account-checking dialog, .account-checking dialog::backdrop { visibility: hidden; }
 .account-page {
   min-height: 100dvh; display: grid; place-items: center;
   padding: clamp(16px, 5vw, 48px);

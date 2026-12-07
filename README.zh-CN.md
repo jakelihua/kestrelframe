@@ -133,6 +133,10 @@ KestrelFrame 用研究决定该验证什么。产品要验证的问题是，一�
 
 密码使用加盐 scrypt 保存。服务端只保存登录令牌的摘要，退出时撤销登录，令牌最长有效 7 天。配置公开 HTTPS 地址后，Cookie 启用 Secure、HttpOnly 和 SameSite。[OWASP 密码存储指南](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) · [OWASP 会话管理指南](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
 
+密码重置会撤销旧登录。切回工作台时浏览器立即复核登录状态，停留在页面时每 15 秒复核一次。登录失效后，工作台和弹窗会收起并返回登录。
+
+服务在任务执行中中断时，重启后可以从原会话继续。运行时会回收已退出进程留下的锁，并保留活跃进程的锁。升级前请先停止正在使用同一工作区的旧版本进程。
+
 生成策略时，选中的记录、长档案目录与按需读出的原文、上一版规划的部分内容会发送给当前实例配置的模型。更新由你发起。优势和机会需要用真实行为、客户反馈和实验结果验证。
 
 ## 参与开发

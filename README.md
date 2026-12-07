@@ -86,7 +86,7 @@ For access from other devices, place one KestrelFrame process behind an HTTPS re
 
 ## The harness underneath
 
-- **Run state survives the window.** The CLI, web workspace, and desktop app use the same checkpoint format. The interface can show persisted steps while a task is running. A failed model call can be retried from the saved session.
+- **Run state survives the window.** The CLI, web workspace, and desktop app use the same checkpoint format. After a model failure or an interrupted server process, resume from the saved session. The runtime reconciles interrupted locks and preserves locks held by active processes. Before upgrading, stop older KestrelFrame processes that use the same workspace.
 - **File writes have an explicit gate.** The runtime records the proposal, checks the underlying file before applying an approval, and sends the result back into the conversation. The strategy workflow can propose changes to its strategy file only.
 - **Purpose-specific loops share the same runtime.** A general conversation can inspect project text, keep a task plan, and delegate read-only research within the workspace. The strategy workflow exposes a smaller tool set and works from the entries and previous strategy provided to it.
 - **Providers and tools can be extended.** Use DeepSeek, an OpenAI Chat Completions-compatible service, or a custom provider. JavaScript callers can embed `createHarness` and register their own tools.
@@ -141,7 +141,7 @@ The **Activity Chart** shows the latest experiment result first and marks dates 
 
 Journal entries and Agent sessions are saved under `.harness/` inside the active workspace. The approved plan is a Markdown file in that workspace. Local mode uses the selected folder. Account mode keeps the account database and per-user workspaces under `.kestrelframe-accounts/` in the configured data directory. The server derives the workspace from the signed-in account for each request.
 
-Passwords use salted scrypt. The server stores hashed session tokens, revokes them on logout, and expires them after seven days. Public-origin mode uses a Secure, HttpOnly, SameSite cookie. [OWASP Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) · [OWASP Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+Passwords use salted scrypt. The server stores hashed session tokens, revokes them on logout or password reset, and expires them after seven days. Returning to the workspace checks the session immediately. A visible page also checks every 15 seconds and returns to sign-in after revocation. Public-origin mode uses a Secure, HttpOnly, SameSite cookie. [OWASP Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) · [OWASP Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
 
 When you generate a strategy, the host's model provider receives selected journal entries, any long-journal previews and records fetched on demand, and a bounded excerpt of the previous plan. Updates start when you request them. Treat strengths and opportunities as hypotheses to test with real actions and feedback.
 

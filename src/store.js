@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { link, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { link, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, rmdir, unlink, writeFile } from 'node:fs/promises';
+import { hostname } from 'node:os';
 import { dirname, join } from 'node:path';
 
 export const workspaceWriteLock = '00000000-0000-0000-0000-000000000000';
@@ -18,6 +19,63 @@ export async function atomicWrite(path, content, { mode = 0o600, create = false 
 export function validateSessionId(id) {
   if (typeof id !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) {
     throw new Error('会话 ID 格式无效。');
+  }
+}
+
+const lockHost = hostname();
+const ownerPattern = /^owner-[0-9a-f-]{36}$/;
+const busyLock = () => new Error('该工作区或会话正在运行，或无法确认现有锁已释放。');
+
+function gone(owner) {
+  if (owner.host !== lockHost || !Number.isSafeInteger(owner.pid) || owner.pid <= 0) return false;
+  try {
+    process.kill(owner.pid, 0);
+    return false;
+  } catch (error) {
+    return error.code === 'ESRCH';
+  }
+}
+
+async function removeDeadOwner(lock) {
+  try {
+    if (!(await lstat(lock)).isDirectory()) throw busyLock();
+    const entries = await readdir(lock, { withFileTypes: true });
+    if (!entries.length) return;
+    const [entry] = entries;
+    if (entries.length !== 1 || !entry.isFile() || !ownerPattern.test(entry.name)) throw busyLock();
+    const path = join(lock, entry.name);
+    const owner = JSON.parse(await readFile(path, 'utf8'));
+    if (!owner || !gone(owner)) throw busyLock();
+    // The filename belongs to this acquisition only. A concurrent recovery
+    // cannot remove the next owner's file, even if the directory was replaced.
+    await unlink(path);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+}
+
+async function acquire(staging, lock) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      // Publish the owner and lock together. A nonempty lock directory cannot
+      // be replaced; an empty one is either released or left by the old format.
+      await rename(staging, lock);
+      return;
+    } catch (error) {
+      if (!['EEXIST', 'ENOTEMPTY'].includes(error.code)) throw error;
+      await removeDeadOwner(lock);
+    }
+  }
+  throw busyLock();
+}
+
+async function release(lock, owner) {
+  await unlink(join(lock, owner));
+  try {
+    await rmdir(lock);
+  } catch (error) {
+    // Another caller may already have replaced the empty directory.
+    if (!['ENOENT', 'EEXIST', 'ENOTEMPTY'].includes(error.code)) throw error;
   }
 }
 
@@ -63,14 +121,18 @@ export function createStore(root) {
     async withLock(id, operation) {
       const lock = file(id) + '.lock';
       await prepare();
-      await mkdir(lock, { mode: 0o700 }).catch((error) => {
-        if (error.code === 'EEXIST') throw new Error('该工作区或会话正在运行，或存在中断留下的锁。');
-        throw error;
-      });
+      const owner = 'owner-' + randomUUID();
+      const staging = await mkdtemp(join(directory, '.harness-lock-'));
       try {
-        return await operation();
+        await writeFile(join(staging, owner), JSON.stringify({ pid: process.pid, host: lockHost }), { flag: 'wx', mode: 0o600 });
+        await acquire(staging, lock);
+        try {
+          return await operation();
+        } finally {
+          await release(lock, owner);
+        }
       } finally {
-        await rm(lock, { recursive: true });
+        await rm(staging, { recursive: true, force: true });
       }
     },
     async load(id) {

@@ -76,7 +76,7 @@ function button(text, className, onClick) {
   return node;
 }
 
-async function request(path, data) {
+async function request(path, data, { signal } = {}) {
   const headers = { 'X-Local-Harness': '1' };
   if (signedIn) headers['X-Kestrel-Workspace'] = signedIn.id;
   if (data !== undefined) {
@@ -85,6 +85,7 @@ async function request(path, data) {
   }
   const response = await fetch(path, {
     headers,
+    signal,
     ...(data !== undefined && { method: 'POST', body: JSON.stringify(data) }),
   });
   if (response.ok && response.headers.get('Content-Type')?.includes('application/x-ndjson')) {

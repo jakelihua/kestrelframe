@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { execFile, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -36,6 +37,66 @@ test('CLI 跨进程暂停、查看、批准并继续', async (t) => {
   const trace = JSON.parse((await run('trace', sessionId)).stdout);
   assert.ok(trace.some(({ type, ok }) => type === 'approval.resolved' && ok));
   await assert.rejects(run('approve', sessionId, approvalId), /已处理/);
+});
+
+test('进程中断后回收旧锁，原会话只由一个执行者继续', { timeout: 10000 }, async (t) => {
+  const root = await temp(t);
+  const entry = new URL('../src/index.js', import.meta.url).href;
+  const script = `
+    import { createHarness } from ${JSON.stringify(entry)};
+    import { setTimeout } from 'node:timers/promises';
+    let id;
+    const harness = await createHarness({
+      root: process.argv[1],
+      onCheckpoint: (session) => { id = session.id; },
+      provider: { async complete() { process.send(id); await setTimeout(30000); } },
+    });
+    await harness.run('中断前保存的消息', { mode: 'coach' });
+  `;
+  const child = spawn(process.execPath, ['--input-type=module', '-e', script, root], {
+    stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+  });
+  const stopped = once(child, 'exit');
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    await stopped;
+  });
+  const [id] = await Promise.race([
+    once(child, 'message'),
+    stopped.then(() => { throw new Error('未收到检查点'); }),
+  ]);
+  const entered = Promise.withResolvers();
+  const gate = Promise.withResolvers();
+  const harness = await createHarness({
+    root,
+    provider: {
+      async complete() {
+        entered.resolve();
+        await gate.promise;
+        return answer('同一任务已继续');
+      },
+    },
+  });
+  assert.equal((await harness.inspect(id)).status, 'running');
+  await assert.rejects(harness.resume(id), /正在运行/);
+  child.kill('SIGKILL');
+  await stopped;
+
+  const first = harness.resume(id);
+  await Promise.race([entered.promise, first]);
+  try {
+    await assert.rejects(harness.resume(id), /正在运行/);
+  } finally {
+    gate.resolve();
+  }
+  const resumed = await first;
+  assert.equal(resumed.status, 'completed');
+  assert.equal(resumed.id, id);
+  assert.equal(resumed.turns.length, 1);
+
+  await mkdir(join(root, '.harness', id + '.json.lock'));
+  const legacy = await harness.resume(id, '升级前遗留空锁的会话继续');
+  assert.equal(legacy.turns.length, 2);
 });
 
 test('拒绝变更或目标内容变化时保留原文件', async (t) => {

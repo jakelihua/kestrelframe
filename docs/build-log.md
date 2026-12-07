@@ -101,6 +101,12 @@ Use case: illustration-story. Create a premium square landscape illustration ass
 
 用两个模拟账号验证互相看不到档案、不能代批草案、不能恢复对方的任务，生成提示词也只读取本账号的记录。浏览器中实际跑了 DeepSeek 规划、人工审批、退出、换账号和重新登录，还验证了通用 Agent 能读取本账号的文件。另测一次性邀请码的并发使用、密码重置撤销会话，以及配置 HTTPS 时的 Cookie。
 
+## 双账号验收后的恢复与登录复核
+
+两账号验收发现，运行中重启会留下阻塞续跑的锁，跨浏览器重置密码后旧页也会继续显示已加载的档案。运行时现在原子发布带进程信息的锁，确认原进程退出后才能回收。浏览器切回时复核登录，停留在前台时每 15 秒复核一次。登录有效时保留当前表单与草稿，失效时收起工作台和弹窗。[rename 文件系统语义](https://man7.org/linux/man-pages/man2/rename.2.html) · [Page Visibility API](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API)
+
+Chrome 复测中，模型等待期间主动停止服务，重启后点击一次即可续跑原会话，另一个账号仍能独立运行。用另一个浏览器会话重置密码，旧工作台自行返回登录。自动化回归覆盖活跃进程保护、强制终止后的续跑和旧版空锁迁移。
+
 ## English summary
 
 KestrelFrame began as a local agent harness with durable sessions, tool adapters, read-only delegation, and reviewed file edits. A desktop prototype made it possible to test the whole workflow with a real model. The project then centered on side hustles: record experiences, form evidence-backed strength hypotheses, run one small experiment, and bring the result back into the journal.
