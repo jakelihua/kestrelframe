@@ -112,11 +112,13 @@ KestrelFrame uses research to choose what to test. The core product question is 
 
 The [experiment log](experiments/README.md) records the paired test protocol and decision rule. It includes cases with no replies, positive comments without real use, and repeated use without payment. In the first pilot, the candidate improved concrete start cues from **0/6 to 3/6** and complete weekly budgets from **1/6 to 3/6**. It also made an unsupported assumption about who was in the test group. The default planner stays as it is while we test a narrower revision. This evaluation concerns generated plans. Whether people act on them requires a user study.
 
-## Interface references
+## The side-hustle workspace
 
-The desktop workspace has three entries: **Explore**, **Side Hustle Route**, and **Journal**. Start an experiment from a saved experience. The route opens with today's action, a way to log its result, this week's test, and the latest feedback. Review compares the current and proposed goals, actions, signals, and thresholds. Open an evidence reference in place and return to the same analysis. Earlier UI explorations drew on [Shadcn Admin](https://shadcn-admin.netlify.app/).
+- **Explore.** Start with one concrete example. Save a selected message as an experience, idea, feedback, or reflection, then use that record to draft an experiment. The journal remains available while the model works.
+- **Act and review.** See today's action, this week's test, and the latest result. Review aligns the current and proposed goals, actions, signals, and thresholds alongside the supporting record. Approval writes the proposed plan. [Review screenshot](docs/review-preview.jpg)
+- **Check the evidence.** References open beside the analysis on wide screens and inside a dialog on narrow screens. Search the journal by text or `#ID`, filter by record type, and see the action and observed outcome separately. [Analysis screenshot](docs/analysis-preview.jpg)
 
-The **Activity Chart** leads with the latest experiment result. Select a day for counts by category, then browse that day's results and expand its other notes. Saving a result selects its date automatically.
+The **Activity Chart** shows the latest experiment result first and marks dates with experiment results. Select a day to see what happened and expand its other notes. Saving a result selects its date automatically. Earlier UI explorations drew on [Shadcn Admin](https://shadcn-admin.netlify.app/).
 
 ## Workspace and privacy
 

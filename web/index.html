@@ -67,6 +67,15 @@
     <form id="capture-form">
       <h2 id="capture-title">存入副业档案</h2>
       <p id="capture-instructions"></p>
+      <div class="capture-category">
+        <label for="capture-type">记录类型</label>
+        <select id="capture-type">
+          <option value="experience">经历</option>
+          <option value="idea">点子</option>
+          <option value="feedback">反馈</option>
+          <option value="review">复盘</option>
+        </select>
+      </div>
       <label for="capture-text">记录内容</label>
       <textarea id="capture-text" rows="6" aria-describedby="capture-length" required></textarea>
       <p id="capture-length" class="muted capture-length" aria-live="polite"></p>
@@ -78,10 +87,9 @@
     </form>
   </dialog>
   <dialog id="evidence-dialog" aria-labelledby="evidence-title">
-    <form method="dialog" class="evidence-form">
-      <p id="evidence-kind" class="section-label"></p>
-      <h2 id="evidence-title"></h2>
-      <p id="evidence-text" class="evidence-note"></p>
+    <h2 id="evidence-title"></h2>
+    <div id="evidence-content"></div>
+    <form method="dialog">
       <div class="dialog-actions"><button class="secondary" autofocus>返回</button></div>
     </form>
   </dialog>

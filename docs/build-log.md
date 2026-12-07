@@ -89,6 +89,12 @@ Use case: illustration-story. Create a premium square landscape illustration ass
 
 使用同一份模拟 HR 档案检查 1280 与 520 像素宽度。首屏的记录按钮可见，窄屏没有横向滚动。原文弹窗关闭后焦点回到同一条引用。重新打开原来的待审草案，页面提示了「改前改后」与「新版打两次」的冲突。另用空白工作区和真实 DeepSeek 验证了从保存一条经历到采用首个实验，等待模型时仍能浏览档案。
 
+## 全流程界面 · 把判断和原文放在一起
+
+这轮把八张设计稿落到现有工作台。首次探索增加可编辑的示例。存档保留已选发言的出处，保存后显示记录号。分析和档案在宽屏用双栏展示判断与原文，在窄屏用弹窗。新版审批把四项新旧对照放在主列，把复盘依据放在旁边。记录图用单独标记提示哪天有实验结果。
+
+在 1280 和 390 像素宽度用模拟 HR 档案检查原文、搜索、审批与记录图。另用 DeepSeek 跑模拟教师案例，从选中发言存档、等待草案、审批到记录结果，再核对关联规划与原始对话。用模拟服务返回一次 HTTP 503，确认档案可读，同一会话续跑后到达待审批。
+
 ## English summary
 
 KestrelFrame began as a local agent harness with durable sessions, tool adapters, read-only delegation, and reviewed file edits. A desktop prototype made it possible to test the whole workflow with a real model. The project then centered on side hustles: record experiences, form evidence-backed strength hypotheses, run one small experiment, and bring the result back into the journal.
@@ -106,3 +112,5 @@ A synthetic HR walkthrough with a live model exposed ambiguous chat capture, a p
 A separate acceptance run exposed two evidence overclaims. Plans now match the goal, observed behavior, and continuation threshold. The review and weekly experiment show what the result can establish. An inconsistent self-test triggers a rubric check and a retest on the same example.
 
 The first research-informed paired pilot improved concrete start cues and weekly budget coverage, but also invented a relationship between contact groups. The default stayed unchanged. The next experiment will focus on grounding and on whether people actually start and finish their experiments. The public fixtures are synthetic. [Protocol and results](../experiments/README.md)
+
+The eight-screen design brought the analysis and its original evidence into one wide-screen view, added text and ID search to the journal, and placed the latest feedback alongside the approval comparison. A simulated teacher completed the first-plan workflow with DeepSeek. A separate HTTP 503 drill verified that the same run could resume and reach approval.

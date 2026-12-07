@@ -12,10 +12,12 @@ const inputArea = byId('input-area');
 const journalDialog = byId('journal-dialog');
 const captureDialog = byId('capture-dialog');
 const resultDialog = byId('result-dialog');
-const categories = { idea: '点子', experience: '经验', feedback: '反馈', review: '复盘' };
+const evidenceDialog = byId('evidence-dialog');
+const categories = { idea: '点子', experience: '经历', feedback: '反馈', review: '复盘' };
 const entryDate = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', year: 'numeric' });
 const chartDate = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', timeZone: 'UTC' });
 const activityTypes = { experience: '经历', feedback: '反馈', result: '实验结果', idea: '点子', review: '复盘' };
+const sidePane = matchMedia('(min-width: 1000px)');
 const labels = {
   completed: '已完成', waiting_approval: '等待审批', running: '执行中',
   model_error: '模型请求失败', step_limit: '达到步数上限',
@@ -46,12 +48,16 @@ let dossier = { entries: [], strategy: null };
 let note = { type: 'idea', text: '', update: false };
 let modelConnected = false;
 let recordFilter = 'all';
+let recordSearch = '';
 let recordHighlight;
 let routePanel = 'steps';
+let analysisRecord;
+let evidenceOpener;
 let activityWeeksBack = 0;
 let activitySelected;
 let activityNewId;
-let generatingStrategy = false;
+let generatingStrategy;
+let failedStrategy;
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -97,13 +103,17 @@ async function generateStrategy(focusId) {
   routePanel = 'steps';
   setCurrent(undefined);
   chatMode = 'strategy';
-  generatingStrategy = true;
+  failedStrategy = undefined;
+  generatingStrategy = { focusId };
   render();
   try {
     setCurrent(await request('/api/side-hustle/plan' + (focusId ? '?focus=' + focusId : ''), {}));
     if (page === 'experiment' && routePanel === 'steps' && !dossier.strategy) page = 'chat';
+  } catch (error) {
+    failedStrategy = { focusId };
+    throw error;
   } finally {
-    generatingStrategy = false;
+    generatingStrategy = undefined;
   }
 }
 
@@ -259,6 +269,7 @@ function formatted(text, evidence) {
       const type = /^\d/.test(item[1]) ? 'OL' : 'UL';
       if (group?.tagName !== type) {
         group = element(type);
+        if (type === 'OL') group.start = Number.parseInt(item[1], 10);
         body.append(group);
       }
       const entry = element('li');
@@ -278,6 +289,10 @@ function formatted(text, evidence) {
 
 function message({ role, content, turn }, captureStatus) {
   const card = element('article', 'message ' + role);
+  if (role === 'user' && turn !== undefined) {
+    card.id = 'turn-' + turn;
+    card.tabIndex = -1;
+  }
   const body = role === 'user' ? element('p', 'text', content) : formatted(content);
   const name = element('p', 'role');
   if (role === 'assistant') {
@@ -299,9 +314,10 @@ function openCapture(excerpts) {
   const turns = excerpts.map(({ turn }) => turn);
   captureSource = { sessionId: current.id, turn: turns.at(-1), ...(turns.length > 1 && { turns }) };
   byId('capture-text').value = excerpts.map(({ content }) => content.trim()).join('\n\n');
+  byId('capture-type').value = 'experience';
   byId('capture-instructions').textContent = excerpts.length > 1
-    ? '已选中本次对话的 ' + excerpts.length + ' 条未存档发言，将合并成一条经历。保存前可以编辑。'
-    : '只保存你选中的这一条发言。保存前可以编辑。';
+    ? '来自这次探索 · 已选 ' + excerpts.length + ' 条发言'
+    : '来自这次探索 · 已选 1 条发言';
   byId('capture-error').hidden = true;
   updateCaptureLength();
   captureDialog.showModal();
@@ -315,6 +331,7 @@ function updateCaptureLength() {
   counter.textContent = tooLong ? '请删减至 2400 字以内，草稿已完整保留。' : size + ' / 2400 字';
   counter.classList.toggle('error', tooLong);
   byId('save-capture').disabled = !size || tooLong;
+  byId('save-capture').textContent = '保存' + categories[byId('capture-type').value];
 }
 
 function coachWelcome() {
@@ -407,8 +424,13 @@ function approval(pending) {
       const back = button('查看现行路线', 'secondary', () => openDocument('experiment'));
       back.disabled = false;
       title.append(back);
+    } else if (revision) {
+      title.append(element('p', 'subhead', '待审草案 · 档案截至记录 #' + revision));
     }
     const summary = element('dl', 'review-rows');
+    const layout = element('div', 'review-layout');
+    const comparison = element('div', 'review-main');
+    const rationale = element('aside', 'review-rationale');
     const currentWeek = actionRoute(pending.after).weeks.find(({ week }) => week === 1);
     const action = after?.action ?? currentWeek?.text;
     const compare = element('section', 'review-compare');
@@ -421,22 +443,22 @@ function approval(pending) {
       if (!oldValue && !newValue) continue;
       const section = element('div', 'review-item');
       const columns = element('div', 'review-columns');
-      if (before) {
+      if (!firstPlan) {
         const old = element('div', 'review-before');
         old.append(element('span', 'section-label', '现行'), element('p', '', oldValue || '未写明'));
         columns.append(old);
       }
       const next = element('div', 'review-after');
-      if (before) next.append(element('span', 'section-label', '待审'));
+      if (!firstPlan) next.append(element('span', 'section-label', '待审'));
       next.append(element('p', '', newValue || '未写明'));
       columns.append(next);
       section.append(element('h3', '', name), columns);
       compare.append(section);
     }
-    if (compare.childElementCount) card.append(compare);
-    if (!action) card.append(element('p', 'review-warning', '请在完整草案里核对第一步。'));
+    if (compare.childElementCount) comparison.append(compare);
+    if (!action) comparison.append(element('p', 'review-warning', '请在完整草案里核对第一步。'));
     const warning = experimentWarning(after);
-    if (warning) card.append(element('p', 'review-warning', warning));
+    if (warning) comparison.append(element('p', 'review-warning', warning));
     const evidence = dossier.entries.findLast((entry) => entry.experiment && entry.id > previousRevision && entry.id <= revision);
     if (evidence || after?.reason) {
       const basis = element('section', 'review-basis');
@@ -444,15 +466,16 @@ function approval(pending) {
       if (after?.reason) basis.append(element('p', 'evidence-note', after.reason));
       if (evidence) {
         const facts = resultFacts(evidence);
-        basis.append(element('p', 'section-label', '记录 #' + evidence.id + ' · ' + resultLabel(evidence)),
-          facts ? resultBreakdown(facts) : element('p', 'evidence-note', evidence.text));
+        basis.append(element('p', 'section-label', resultLabel(evidence)),
+          facts ? resultBreakdown(facts) : element('p', 'evidence-note', evidence.text),
+          evidenceButton(evidence, '查看原文 #' + evidence.id));
       }
-      card.append(basis);
+      rationale.append(basis);
     }
     for (const [key, label] of [['budget', '时间与成本'], ['scope', '能说明什么'], ['evidence', '沿用证据'], ['stop', '停止或调整']]) {
       if (after?.[key]) summary.append(row(label, after[key]));
     }
-    if (summary.childElementCount) card.append(summary);
+    if (summary.childElementCount) rationale.append(summary);
     const previousRecords = new Set(citedRecords(pending.before || '').filter((id) => id <= previousRevision));
     const proposedRecords = new Set(citedRecords(pending.after));
     const sources = dossier.entries.filter(({ id }) => id <= revision && (previousRecords.has(id) || proposedRecords.has(id)));
@@ -461,12 +484,15 @@ function approval(pending) {
       details.append(element('summary', '', '核对计划引用的原始证据'));
       for (const entry of sources) {
         const source = element('details', 'approval-evidence');
-        source.append(element('summary', '', '记录 #' + entry.id + ' · ' + categories[entry.type]),
+        source.append(element('summary', '', '记录 #' + entry.id + ' · ' + recordKind(entry)),
           element('p', '', entry.text));
         details.append(source);
       }
-      card.append(details);
+      rationale.append(details);
     }
+    layout.append(comparison);
+    if (rationale.childElementCount) layout.append(rationale);
+    card.append(layout);
   }
 
   const review = reviewDiff(pending.before, pending.after);
@@ -554,67 +580,81 @@ function row(label, value) {
   return item;
 }
 
-function recordCard(counts) {
-  const records = element('section', 'portfolio-card records');
-
+function recordCard() {
+  const records = element('section', 'records');
+  const search = element('input', 'record-search');
+  search.type = 'search';
+  search.id = 'record-search';
+  search.placeholder = '搜索正文或 #编号';
+  search.setAttribute('aria-label', '搜索档案');
+  search.value = recordSearch;
+  search.addEventListener('input', () => {
+    recordSearch = search.value;
+    display();
+  });
   const filters = element('div', 'record-filters');
   filters.setAttribute('aria-label', '筛选记录类型');
+  const layout = element('div', 'journal-layout');
   const results = element('div', 'record-results');
-  const controls = Object.entries({ all: '全部', ...categories }).map(([type, label]) => {
+  const detail = element('aside', 'journal-detail');
+  detail.id = 'journal-detail';
+  detail.setAttribute('aria-label', '记录详情');
+  const group = (entry) => entry.experiment ? 'result' : entry.type;
+  const controls = Object.entries({ all: '全部', ...activityTypes }).map(([type, label]) => {
     const filter = button(label, 'record-filter', () => {
       recordFilter = type;
       display();
     });
-    const count = type === 'all' ? dossier.entries.length : counts[type];
-    filter.append(element('span', '', String(count)));
+    const count = dossier.entries.filter((entry) => type === 'all' || group(entry) === type).length;
+    filter.append(element('span', 'filter-count', String(count)));
     filter.dataset.filter = type;
+    filter.disabled = false;
     filters.append(filter);
     return filter;
   });
+  function select(entry) {
+    recordHighlight = entry.id;
+    for (const control of results.children) {
+      control.setAttribute('aria-pressed', String(control.id === 'record-' + entry.id));
+    }
+    detail.replaceChildren(element('h3', '', '记录 #' + entry.id), recordDetails(entry));
+  }
   function display() {
     for (const control of controls) control.setAttribute('aria-pressed', String(control.dataset.filter === recordFilter));
-    const entries = dossier.entries.filter(({ type }) => recordFilter === 'all' || type === recordFilter);
+    const query = recordSearch.trim().toLowerCase();
+    const entries = dossier.entries.filter((entry) => {
+      if (recordFilter !== 'all' && group(entry) !== recordFilter) return false;
+      if (query.startsWith('#')) return '#' + entry.id === query;
+      return entry.text.toLowerCase().includes(query) || String(entry.id) === query;
+    }).reverse();
     results.replaceChildren();
+    detail.replaceChildren();
     if (!entries.length) {
-      results.append(element('p', 'muted record-empty', recordFilter === 'all' ? '可以先记一条真实经历、反馈或点子。' : '这个类型暂时没有记录。'));
+      results.append(element('p', 'muted record-empty', query ? '没有找到匹配的记录。'
+        : dossier.entries.length ? '这个类型暂时没有记录。' : '可以先记一条经历、反馈或点子。'));
+      return;
     }
-    for (const entry of entries.slice().reverse()) {
-      const item = element('article', 'record-row');
+    for (const entry of entries) {
+      const item = button('', 'record-row', () => {
+        select(entry);
+        if (!sidePane.matches) openEvidence(entry, item);
+      });
+      item.disabled = false;
       item.id = 'record-' + entry.id;
-      item.tabIndex = -1;
-      item.classList.toggle('record-highlight', entry.id === recordHighlight);
-      const badge = element('span', 'category', categories[entry.type]);
-      badge.dataset.category = entry.type;
-      const content = element('div', 'record-text');
-      const facts = entry.experiment && resultFacts(entry);
-      if (facts) content.append(resultBreakdown(facts));
-      else content.textContent = entry.text;
-      const meta = element('div', 'record-id', '#' + entry.id);
-      const time = element('time', '', entryDate.format(new Date(entry.time)));
-      time.dateTime = entry.time;
-      meta.append(time);
-      if (entry.experiment) {
-        meta.append(element('p', 'result-reference', entry.experiment.planRevision
-          ? '规划 #' + entry.experiment.planRevision + ' 的实验结果'
-          : '本周实验结果'));
-      }
-      if (entry.source) {
-        meta.append(button('回到对话', 'record-source', () => perform(async () => {
-          setCurrent(await api('/' + entry.source.sessionId));
-          page = 'chat';
-        })));
-      }
-      item.append(badge, content, meta);
+      const meta = element('span', 'record-id', '#' + entry.id);
+      meta.append(recordTime(entry));
+      const excerpt = resultFacts(entry)?.action ?? entry.text;
+      item.append(element('span', 'category', recordKind(entry)), meta, element('span', 'record-text', excerpt));
       results.append(item);
     }
+    select(entries.find(({ id }) => id === recordHighlight) ?? entries[0]);
   }
   display();
   if (dossier.entries.length) {
-    const filterPanel = element('details', 'record-filter-panel');
-    filterPanel.append(element('summary', '', '筛选记录'), filters);
-    records.append(filterPanel);
+    records.append(search, filters);
   }
-  records.append(results);
+  layout.append(results, detail);
+  records.append(layout);
   return records;
 }
 
@@ -678,12 +718,16 @@ function quickCapture() {
     errorNote.hidden = true;
     try {
       const { type, text, update } = note;
-      await request('/api/side-hustle', { type, text });
+      const saved = await request('/api/side-hustle', { type, text });
       note.text = '';
       await loadPortfolio();
       journalDialog.close();
+      recordFilter = 'all';
+      recordSearch = '';
+      recordHighlight = saved.id;
       render();
-      if (update && modelConnected) perform(generateStrategy);
+      if (update && modelConnected) perform(() => generateStrategy(saved.id));
+      else byId('record-' + saved.id)?.focus();
     } catch (error) {
       errorNote.textContent = error.message;
       errorNote.hidden = false;
@@ -696,17 +740,18 @@ function quickCapture() {
 }
 
 function renderJournal() {
-  const counts = { idea: 0, experience: 0, feedback: 0, review: 0 };
-  for (const { type } of dossier.entries) counts[type]++;
+  const searchFocused = document.activeElement?.id === 'record-search';
   const header = element('header', 'page-header');
   const copy = element('div');
-  copy.append(element('p', '', '回看做过的事、别人的反馈和实验结果。'));
+  copy.append(element('h2', '', '所有记录'),
+    element('p', 'subhead', dossier.entries.length + ' 条 · 经历、反馈和实验结果'));
   header.append(copy, button('记一条', 'primary', () => {
     byId('journal-form-host').replaceChildren(quickCapture());
     journalDialog.showModal();
     byId('entry-text').focus();
   }));
-  portfolio.replaceChildren(header, recordCard(counts));
+  portfolio.replaceChildren(header, recordCard());
+  if (searchFocused) byId('record-search')?.focus({ preventScroll: true });
 }
 
 function resultBreakdown(facts) {
@@ -726,48 +771,149 @@ function resultLabel(entry) {
   return simulated ? (selfTest ? '模拟自检' : '模拟结果') : (selfTest ? '本人自检' : '实验结果');
 }
 
+function recordKind(entry) {
+  if (entry.experiment) return resultLabel(entry);
+  return categories[entry.type] + (isSimulated(entry.text) ? ' · 模拟' : '');
+}
+
+function recordTime(entry) {
+  const time = element('time', '', entryDate.format(new Date(entry.time)));
+  time.dateTime = entry.time;
+  return time;
+}
+
+function recordDetails(entry, original = false) {
+  const content = element('div', 'record-detail-content');
+  const meta = element('p', 'record-detail-meta');
+  meta.append(element('span', 'category', recordKind(entry)), recordTime(entry));
+  content.append(meta);
+  const facts = resultFacts(entry);
+  if (facts) {
+    content.append(resultBreakdown(facts));
+    if (original) {
+      const source = element('details', 'disclosure');
+      source.append(element('summary', '', '查看完整原文'), element('p', 'evidence-note', entry.text));
+      content.append(source);
+    }
+  } else content.append(element('p', 'evidence-note', entry.text));
+  const actions = element('div', 'record-detail-actions');
+  if (entry.experiment) {
+    const revision = entry.experiment.planRevision;
+    const label = revision ? '关联规划 #' + revision : '关联实验规划';
+    if (entry.experiment.planHash === dossier.strategy?.hash) {
+      const link = button(label, 'text-button', () => {
+        evidenceDialog.close();
+        routePanel = 'steps';
+        openDocument('experiment');
+      });
+      link.disabled = false;
+      actions.append(link);
+    } else actions.append(element('span', 'muted', label));
+  }
+  if (entry.source) {
+    const source = button('回到对话来源', 'text-button', async () => {
+      evidenceDialog.close();
+      await perform(async () => {
+        setCurrent(await api('/' + entry.source.sessionId));
+        page = 'chat';
+      });
+      if (current?.id === entry.source.sessionId) {
+        requestAnimationFrame(() => byId('turn-' + entry.source.turn)?.focus());
+      }
+    });
+    actions.append(source);
+  }
+  if (actions.childElementCount) content.append(actions);
+  return content;
+}
+
 function recordLink(entry, label = '记录 #' + entry.id) {
   const control = button(label, 'record-link', () => {
+    evidenceDialog.close();
     recordFilter = 'all';
+    recordSearch = '';
     recordHighlight = entry.id;
     page = 'journal';
     render();
     const record = byId('record-' + entry.id);
     record?.focus({ preventScroll: true });
-    record?.scrollIntoView({ block: 'center' });
+    record?.scrollIntoView({ block: 'nearest' });
+    if (record && !sidePane.matches) openEvidence(entry, record);
   });
   control.disabled = false;
   return control;
 }
 
+function openEvidence(entry, opener) {
+  byId('evidence-title').textContent = '记录 #' + entry.id;
+  const content = recordDetails(entry, true);
+  if (page !== 'journal') content.append(recordLink(entry, '在档案中查看'));
+  byId('evidence-content').replaceChildren(content);
+  evidenceOpener = opener;
+  evidenceDialog.showModal();
+}
+
 function evidenceButton(entry, label = '#' + entry.id) {
-  const control = button(label, 'inline-source', () => {
-    const dialog = byId('evidence-dialog');
-    byId('evidence-title').textContent = '记录 #' + entry.id;
-    byId('evidence-kind').textContent = entry.experiment ? resultLabel(entry)
-      : categories[entry.type] + (isSimulated(entry.text) ? ' · 模拟' : '');
-    byId('evidence-text').textContent = entry.text;
-    dialog.showModal();
-  });
+  const control = button(label, 'inline-source', () => openEvidence(entry, control));
   control.disabled = false;
   control.setAttribute('aria-label', '查看原文记录 #' + entry.id);
   return control;
 }
 
 function analysisView(sections, revision) {
+  const layout = element('div', 'analysis-layout');
   const analysis = element('div', 'route-analysis');
+  const evidence = element('aside', 'analysis-evidence');
+  evidence.id = 'analysis-evidence';
+  evidence.setAttribute('aria-label', '引用原文');
+  let opener;
+  function select(entry) {
+    for (const citation of analysis.querySelectorAll('[data-record]')) {
+      citation.setAttribute('aria-pressed', String(Number(citation.dataset.record) === entry?.id));
+    }
+    evidence.replaceChildren();
+    analysisRecord = entry?.id;
+    if (!entry) {
+      evidence.hidden = true;
+      return;
+    }
+    evidence.hidden = false;
+    const title = element('h3', '', '原文 · 记录 #' + entry.id);
+    title.tabIndex = -1;
+    const close = button('关闭', 'text-button', () => {
+      select();
+      opener?.focus({ preventScroll: true });
+    });
+    close.disabled = false;
+    const heading = element('div', 'evidence-heading');
+    heading.append(title, close);
+    evidence.append(heading, recordDetails(entry, true), recordLink(entry, '在档案中查看'));
+  }
   for (const [id, label] of [['strengths', '优势与依据'], ['options', '方向取舍'], ['review', '为何调整、何时复盘']]) {
     const text = sections[id];
     if (!text) continue;
     const block = element('section', 'analysis-block');
     block.append(element('h3', '', label), formatted(text, (number) => {
       const entry = dossier.entries.find(({ id }) => id === number && (!revision || id <= revision));
-      return entry && evidenceButton(entry);
+      if (!entry) return undefined;
+      const citation = button('#' + entry.id, 'inline-source', () => {
+        if (!sidePane.matches) return openEvidence(entry, citation);
+        opener = citation;
+        select(entry);
+        evidence.querySelector('h3')?.focus({ preventScroll: true });
+      });
+      citation.disabled = false;
+      citation.dataset.record = entry.id;
+      citation.setAttribute('aria-label', '查看原文记录 #' + entry.id);
+      return citation;
     }));
     analysis.append(block);
   }
   if (!analysis.childElementCount) analysis.append(element('p', 'muted', '这版规划还没有结构化的方向分析。可以查看完整规划。'));
-  return analysis;
+  opener = analysis.querySelector('[data-record="' + analysisRecord + '"]');
+  select(opener && dossier.entries.find(({ id }) => id === analysisRecord));
+  layout.append(analysis, evidence);
+  return layout;
 }
 
 function weeklyTimeline(weeks, recorded, condition) {
@@ -830,6 +976,8 @@ function activityView(strategy) {
   const panel = element('section', 'activity-panel');
   const latestResult = dossier.entries.findLast(({ experiment }) => experiment);
   if (latestResult) panel.append(resultCard(latestResult));
+  const layout = element('div', 'activity-layout');
+  const graph = element('div', 'activity-graph');
   const header = element('header', 'activity-header');
   const title = element('div');
   title.append(element('h3', '', '验证记录'), element('p', 'muted', label(days[0]) + ' – ' + label(last) + ' · ' + total + ' 条记录'));
@@ -861,7 +1009,8 @@ function activityView(strategy) {
     legend.append(key);
   }
   const details = element('div', 'activity-detail');
-  details.setAttribute('aria-live', 'polite');
+  details.id = 'activity-detail';
+  details.setAttribute('aria-label', '当天记录');
   function showDay(day) {
     activitySelected = day;
     for (const control of chart.children) control.setAttribute('aria-pressed', String(Number(control.dataset.day) === day));
@@ -880,7 +1029,7 @@ function activityView(strategy) {
       const item = element('article', 'activity-record');
       const type = entry.experiment ? 'result' : entry.type;
       const metadata = element('div', 'activity-record-meta');
-      const key = element('span', 'activity-key', activityTypes[type]);
+      const key = element('span', 'activity-key', recordKind(entry));
       key.dataset.type = type;
       metadata.append(key, evidenceButton(entry, '记录 #' + entry.id));
       item.append(metadata);
@@ -897,6 +1046,7 @@ function activityView(strategy) {
     const control = button('', 'activity-day', () => showDay(day));
     control.disabled = false;
     control.dataset.day = day;
+    control.setAttribute('aria-controls', details.id);
     const breakdown = Object.entries(counts).filter(([, count]) => count)
       .map(([type, count]) => activityTypes[type] + ' ' + count + ' 条');
     control.setAttribute('aria-label', [label(day) + '，' + entries.length + ' 条记录', ...breakdown].join('，'));
@@ -914,13 +1064,16 @@ function activityView(strategy) {
         marks.append(segment);
       }
     }
+    if (counts.result) column.classList.add('has-result');
     column.append(marks);
     control.append(column, element('span', 'activity-date', label(day)));
     chart.append(control);
   }
   showDay(activitySelected);
   activityNewId = undefined;
-  panel.append(header, chart, legend, details);
+  graph.append(header, chart, legend);
+  layout.append(graph, details);
+  panel.append(layout);
   return panel;
 }
 
@@ -944,8 +1097,11 @@ function routeUpdate(strategy) {
   const latest = current?.mode === 'strategy'
     && (!listed || listed.id === current.id || !sessions.some(({ id }) => id === current.id)) ? current : listed;
   if (generatingStrategy) {
-    const status = element('p', 'route-run-status', '正在生成草案…');
+    const status = element('div', 'route-run-status');
     status.setAttribute('role', 'status');
+    const focus = generatingStrategy.focusId;
+    status.append(element('strong', '', '正在生成实验草案'),
+      element('p', '', focus ? '记录 #' + focus + ' 已保存，可以先回看档案。' : '可以先回看档案或现行路线。'));
     return status;
   }
   if (latest && latest.status !== 'completed') {
@@ -955,6 +1111,14 @@ function routeUpdate(strategy) {
       setCurrent(await api('/' + latest.id));
       page = 'chat';
     }));
+  }
+  if (failedStrategy) {
+    const status = element('div', 'route-run-status');
+    const focusId = failedStrategy.focusId;
+    status.append(element('strong', '', '生成连接中断'),
+      element('p', '', focusId ? '记录 #' + focusId + ' 已保存。' : '档案已保存。'),
+      button('重新请求草案', strategy ? 'secondary' : 'primary', () => perform(() => generateStrategy(focusId))));
+    return status;
   }
   const hasResult = dossier.entries.some((entry) => entry.experiment && entry.id > (strategy?.revision || 0));
   const update = button(strategy ? (hasResult ? '根据结果更新' : '更新规划') : '生成实验',
@@ -1124,7 +1288,7 @@ function render(scrollToEnd = false) {
   const isWelcome = isChat && !current && !busy;
   const main = byId('main');
   main.className = isWelcome ? 'welcome-view' : isChat ? (current?.pending && current.mode === 'strategy' ? 'review-view' : 'chat-view')
-    : page === 'experiment' ? 'document-view route-view' : 'document-view';
+    : page === 'experiment' ? 'document-view route-view' : 'document-view journal-view';
   for (const [id, selected] of [['new', isChat && chatMode === 'coach'], ['portfolio-button', page === 'experiment'],
     ['journal-button', page === 'journal']]) {
     byId(id).disabled = busy && id === 'new';
@@ -1156,7 +1320,16 @@ function render(scrollToEnd = false) {
   if (isWelcome) {
     const welcome = chatMode === 'coach' ? coachWelcome() : workspaceWelcome();
     welcome.append(inputArea);
-    if (chatMode === 'coach') welcome.append(element('p', 'welcome-example', '例如：我把一份很长的说明整理成了一页使用指南。'));
+    if (chatMode === 'coach') {
+      const footer = element('div', 'welcome-example');
+      footer.append(button('先看看示例', 'text-button', () => {
+        if (!prompt.value.trim()) {
+          prompt.value = '同事常找我帮忙整理新人资料。最近我把一份很长的说明改成一页使用指南，一位同事后来也用它给新人做了介绍。';
+        }
+        prompt.focus();
+      }), element('span', 'composer-shortcut', 'Enter 发送'));
+      welcome.append(footer);
+    }
     feed.append(welcome);
   }
   const canCapture = !busy && current?.mode === 'coach';
@@ -1187,24 +1360,29 @@ function render(scrollToEnd = false) {
       : activity + '…'));
   } else if (current?.pending) feed.append(approval(current.pending));
   else if (current && current.status !== 'completed') {
-    const outcome = element('section', 'approval');
+    const outcome = element('section', 'approval run-outcome');
+    const planSaved = current.mode === 'strategy' && current.events.some((event) => event.type === 'approval.resolved'
+      && event.decision === 'approve' && event.ok);
     outcome.append(element('h2', '', labels[current.status] || '会话未结束'));
     if (current.status === 'model_error') {
       const strategy = current.mode === 'strategy';
-      const approved = strategy && current.events.some((event) => event.type === 'approval.resolved'
-        && event.decision === 'approve' && event.ok);
-      const message = approved ? '规划已经保存。模型还没完成最后的回复，可以查看规划或继续原任务。'
+      const message = planSaved ? '规划已经保存。模型还没完成最后的回复，可以查看规划或继续原任务。'
         : strategy ? '这次规划生成暂停了。档案和已有规划都已保留，可以从上次保存的进度继续。'
         : '模型暂时没有完成回复。你的消息已保存，可以继续原任务。';
       const notice = element('p', 'subhead', message);
       notice.setAttribute('role', 'status');
       outcome.append(notice);
-      if (approved) outcome.append(button('查看已保存的规划', 'secondary', () => openDocument('experiment')));
     }
     if (current.status === 'running') {
       outcome.append(button('刷新状态', 'secondary', () => perform(async () => setCurrent(await api('/' + current.id)))));
     }
-    outcome.append(button('继续原任务', current.status === 'model_error' ? 'primary' : 'secondary', retry));
+    const actions = element('div', 'outcome-actions');
+    actions.append(button('继续原任务', current.status === 'model_error' ? 'primary' : 'secondary', retry));
+    if (current.status === 'model_error') {
+      actions.append(button(planSaved ? '查看已保存的规划' : '查看副业档案', 'secondary',
+        () => openDocument(planSaved ? 'experiment' : 'journal')));
+    }
+    outcome.append(actions);
     if (current.error) {
       const details = element('details', 'disclosure');
       details.append(element('summary', '', '查看错误详情'), element('p', 'error', current.error));
@@ -1258,6 +1436,11 @@ function beginChat(mode) {
 
 byId('new').addEventListener('click', () => beginChat('coach'));
 byId('workspace-chat').addEventListener('click', () => beginChat('workspace'));
+evidenceDialog.addEventListener('close', () => {
+  if (evidenceDialog.open) return;
+  if (evidenceOpener?.isConnected) evidenceOpener.focus({ preventScroll: true });
+  evidenceOpener = undefined;
+});
 byId('cancel-result').addEventListener('click', () => resultDialog.close());
 byId('no-reply').addEventListener('click', () => {
   const outcome = byId('result-outcome');
@@ -1291,31 +1474,37 @@ byId('result-form').addEventListener('submit', async (event) => {
 
 byId('cancel-capture').addEventListener('click', () => captureDialog.close());
 byId('capture-text').addEventListener('input', updateCaptureLength);
+byId('capture-type').addEventListener('change', updateCaptureLength);
 byId('capture-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const control = byId('save-capture');
   const feedback = byId('capture-error');
   const field = byId('capture-text');
+  const typeField = byId('capture-type');
+  const type = typeField.value;
   const text = field.value.trim();
   if (!text || text.length > 2400 || control.disabled) return;
   control.disabled = true;
   field.readOnly = true;
+  typeField.disabled = true;
   feedback.hidden = true;
   try {
-    const saved = await request('/api/side-hustle', { type: 'experience', text, source: captureSource });
+    const saved = await request('/api/side-hustle', { type, text, source: captureSource });
     await loadPortfolio();
     captureDialog.close();
     const status = byId('capture-status');
-    const next = modelConnected ? button('用这条经历生成实验', 'secondary', () => perform(() => generateStrategy(saved.id)))
-      : button('查看副业路线', 'secondary', () => openDocument('experiment'));
-    status.replaceChildren('已保存经历 #' + saved.id + '。 ', next);
+    status.replaceChildren(element('span', '', '已保存' + categories[saved.type] + ' #' + saved.id),
+      recordLink(saved, '查看记录'));
+    if (modelConnected) status.append(button('用这条记录生成实验', 'primary', () => perform(() => generateStrategy(saved.id))));
     status.hidden = false;
     render(true);
+    (status.querySelector('.primary') || status.querySelector('.record-link'))?.focus({ preventScroll: true });
   } catch (error) {
     feedback.textContent = error.message;
     feedback.hidden = false;
   } finally {
     field.readOnly = false;
+    typeField.disabled = false;
     updateCaptureLength();
   }
 });
