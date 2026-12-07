@@ -39,6 +39,7 @@ export function experimentSummary(content) {
     title: /^(?:(?:本周|核心)?实验(?:目标|问题|假设)?|只验一件事|只验证一件事|唯一假设|要验证的假设|证伪的假设|要证伪的核心假设)$/,
     budget: /^(?:时间与成本|时间预算|工时预算|工时|总工时|总时间|(?:最大)?可承受(?:投入|损失)?|预算|上限|时间)(?:\s*[（(][^)）]*[)）])?$/,
     action: /^(?:先做什么|下一步|第一步|第一件事|立即触发(?:的动作)?|触发点(?:与动作)?)(?:\s*[（(][^)）]*[)）])?$/,
+    actionTitle: /^行动标题$/,
     deliverable: /^(?:动作|交付物|实验单)(?:\s*[（(][^)）]*[)）])?$/,
     signal: /^(?:观察什么|观察信号|行为信号|成功信号|指标|验证指标)(?:\s*[（(][^)）]*[)）])?$/,
     scope: /^判定范围$/,
@@ -127,6 +128,20 @@ function proseLines(text) {
 
 export function citedRecords(text) {
   return [...new Set(Array.from(proseLines(text).join('\n').matchAll(/(?:^|[^#])#(\d+)/g), (match) => Number(match[1])))];
+}
+
+export function experimentWarning(summary) {
+  const method = (value = '') => ({
+    beforeAfter: /(?:前后.{0,9}各.{0,6}(?:打分|评分|一次)|(?:改前.{0,12}改后|修改前.{0,12}修改后).{0,12}(?:各|一次|打分))/.test(value),
+    repeat: /(?:同一版|同版|新版|v\d+|修订后|改后).{0,24}(?:两次|2\s*次)|(?:两次|2\s*次).{0,24}(?:同一版|同版|新版|v\d+)/i.test(value),
+  });
+  const target = method(summary?.title);
+  const signal = method(summary?.signal);
+  if ((target.beforeAfter && signal.repeat && !signal.beforeAfter)
+    || (signal.beforeAfter && target.repeat && !target.beforeAfter)) {
+    return '实验步骤待澄清。请核对目标和观察信号，是比较改前与改后，还是在同一版打两次。';
+  }
+  return '';
 }
 
 export function resultFacts(entry) {

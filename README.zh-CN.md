@@ -6,7 +6,7 @@
 
 [**下载 macOS 客户端（v0.8.1）**](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-macOS-arm64.zip) · [体验离线 HTML 演示](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-Activity-Mock.html) · [版本说明](https://github.com/jakelihua/kestrelframe/releases/tag/v0.8.1)
 
-![KestrelFrame 副业路线与动态记录图，使用虚构数据](docs/activity-preview.jpg)
+![KestrelFrame 新版副业路线，使用虚构数据](docs/route-preview.jpg)
 
 你可能还没想清楚做什么副业，但手里往往已经有线索。比如别人总来找你解决同一类问题，你随手做的模板被反复转发，或者某次很小的尝试，让你看见了真实需求。KestrelFrame 帮你把这些容易被忽略的线索留住，从中找出可迁移的能力，再把一个方向拆成这周就能做的验证。
 
@@ -104,9 +104,9 @@ KestrelFrame 用研究决定该验证什么。产品要验证的问题是，一�
 
 ## 界面设计参考
 
-桌面工作台有三个主入口：「开始探索」「副业路线」「副业档案」。路线页把当前建议放在顶部，一张卡片交代本周先做什么、投入多少、观察什么。下方按周展示接下来 30 天的建议和推进条件。切换「方向分析」，可以看优势依据、备选方向和调整理由，并点开具体档案记录。点「记结果」分别记下实际动作和观察结果，之后可对照新旧动作再决定是否更新。早期工作台设计参考了 [Shadcn Admin](https://shadcn-admin.netlify.app/)。
+桌面工作台有「开始探索」「副业路线」「副业档案」三个入口。保存探索经历后，可以直接用这条记录生成首个实验。路线首屏从「今天先做」出发，把记录结果、本周要验证的事、最新反馈和投入放在一起。审批按实验目标、第一步、观察信号和继续条件对齐新旧规划，再展开原始反馈或逐行差异。方向分析里的编号可原地打开档案，读完会回到原判断。早期工作台设计参考了 [Shadcn Admin](https://shadcn-admin.netlify.app/)。
 
-「记录图」按天显示记录条数。选一天就能查看当天的内容并跳回档案。保存新实验结果后，图会自动选中新记录所在的日期，继续保留你做过的动作和观察结果。
+「记录图」先显示最近一次实验结果，再按天展示档案数量与类别。选中某天时，实验结果列在前面，其他经历可以展开。保存新的实验结果后，图会自动选中新记录所在的日期。
 
 ## 数据放在哪里
 

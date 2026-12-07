@@ -83,6 +83,12 @@ Use case: illustration-story. Create a premium square landscape illustration ass
 
 用真实 DeepSeek 复跑同一份模拟 HR 档案的已获批快照。原样重放自检一次，下一步是标出评分分歧后用同一回答复测。用「能复述、愿意尝试、尚未照做」替换复盘结果并跑两次，两份草案都保留了尚未试用。再用「按清单操作并回传表格」做正对照，草案认可模拟情境内完成了操作，现实使用和付费仍待验证。四次均到达待审批状态，未批准或对外发出测试材料。
 
+## 路线工作台改版
+
+独立评审发现首屏的插画和更新按钮遮住了可执行的下一步。新设计把今日动作、记录结果和本周验证放在主列，最新结果、更新入口和预算放在旁边。审批对齐新旧目标、动作、观察信号与继续条件，并将原始反馈放到改动原因旁。编号在原页面打开，记录图优先展示实验结果。
+
+使用同一份模拟 HR 档案检查 1280 与 520 像素宽度。首屏的记录按钮可见，窄屏没有横向滚动。原文弹窗关闭后焦点回到同一条引用。重新打开原来的待审草案，页面提示了「改前改后」与「新版打两次」的冲突。另用空白工作区和真实 DeepSeek 验证了从保存一条经历到采用首个实验，等待模型时仍能浏览档案。
+
 ## English summary
 
 KestrelFrame began as a local agent harness with durable sessions, tool adapters, read-only delegation, and reviewed file edits. A desktop prototype made it possible to test the whole workflow with a real model. The project then centered on side hustles: record experiences, form evidence-backed strength hypotheses, run one small experiment, and bring the result back into the journal.

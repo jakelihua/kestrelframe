@@ -107,7 +107,8 @@ async function handle(req, res) {
   if (req.headers.host !== host || (req.headers.origin && req.headers.origin !== 'http://' + host)) {
     return reply(res, 403, { error: '此服务仅接受本地同源请求。' });
   }
-  const path = new URL(req.url, 'http://' + host).pathname;
+  const url = new URL(req.url, 'http://' + host);
+  const path = url.pathname;
   if (req.method === 'GET' && assets.has(path)) {
     const { url, type } = assets.get(path);
     return reply(res, 200, await readFile(url), type);
@@ -139,7 +140,9 @@ async function handle(req, res) {
   }
   if (req.method === 'POST' && path === '/api/side-hustle/plan') {
     if (model === '离线演示') return reply(res, 409, { error: '连接模型后即可生成个性化规划。' });
-    const { prompt, ...options } = await sideHustle.prompt();
+    const focus = url.searchParams.get('focus');
+    if (focus !== null && !/^[1-9]\d*$/.test(focus)) throw new Error('请选择有效的档案编号。');
+    const { prompt, ...options } = await sideHustle.prompt(focus === null ? {} : { focusId: Number(focus) });
     return runAction(req, res, 201, () => harness.run(prompt, options));
   }
   if (req.method === 'POST' && path === '/api/sessions') {

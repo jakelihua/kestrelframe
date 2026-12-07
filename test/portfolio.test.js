@@ -11,13 +11,14 @@ import { fileURLToPath } from 'node:url';
 import { createHarness } from '../src/index.js';
 import { createSideHustle } from '../src/side-hustle.js';
 import { reviewDiff } from '../web/diff.js';
-import { actionRoute, citedRecords, experimentSummary, resultFacts, strategySections } from '../web/strategy.js';
+import { actionRoute, citedRecords, experimentSummary, experimentWarning, resultFacts, strategySections } from '../web/strategy.js';
 
 test('本周实验摘要保留获批计划中的目标、预算、动作和观察信号', () => {
   const experiment = [
     '- **实验目标**：确认一位读者能否用指南完成配置。',
     '- **时间预算（上限）**：40 分钟。',
     '- **下一步**：请一位读者试用。',
+    '- **行动标题**：请一位读者试配置',
     '- **验证指标**：是否独立完成配置。',
   ].join('\n');
   const content = '## 7 天实验\n' + experiment + '\n## 30 天路线\n- **时间预算**：8 小时。';
@@ -26,6 +27,7 @@ test('本周实验摘要保留获批计划中的目标、预算、动作和观�
     title: '确认一位读者能否用指南完成配置。',
     budget: '40 分钟。',
     action: '请一位读者试用。',
+    actionTitle: '请一位读者试配置',
     signal: '是否独立完成配置。',
   });
   assert.equal(experimentSummary('## 旧版规划\n请一位读者试用。'), null);
@@ -88,6 +90,14 @@ test('行动卡保留有引号和冒号的多行第一步，以及继续和停�
   assert.equal(summary.reason, '只有礼貌回复，没有人确认使用。');
 });
 
+test('审批标记改前改后与同版复测不同，同时允许用同一测试方法', () => {
+  const title = '补写打分锚点前后各打一次';
+  assert.match(experimentWarning({ title, signal: '在 v2 上打两次' }), /实验步骤待澄清/);
+  assert.match(experimentWarning({ title: '用同一版新版评分表，在补写打分锚点前后各打一次分，确认两次分数是否一致', signal: '在 v2 上两次打分' }), /实验步骤待澄清/);
+  assert.equal(experimentWarning({ title, signal: '补写评分标准前后各打一次' }), '');
+  assert.equal(experimentWarning({ title: '用同一版评分表打两次', signal: '用新版打两次' }), '');
+});
+
 test('逐行审查展示行号、增删和末尾换行变化', () => {
   assert.deepEqual(reviewDiff('one\nold\nlast\n', 'one\nnew\nlast'), {
     added: 2,
@@ -146,6 +156,7 @@ test('Web 实时发送存档检查点，规划受限并在审批后才可读', {
     } else if (requests === 2) {
       assert.deepEqual(body.tools.map((tool) => tool.function.name), ['update_plan', 'propose_file']);
       assert.match(body.messages.at(-1).content, /PRIVATE_EVIDENCE/);
+      assert.match(body.messages.at(-1).content, /用户选择从记录 #1 开始/);
       await gate.promise;
       completion = {
         content: null,
@@ -180,7 +191,7 @@ test('Web 实时发送存档检查点，规划受限并在审批后才可读', {
   const headers = { 'X-Local-Harness': '1', 'Content-Type': 'application/json' };
   const saved = await fetch(base + '/api/side-hustle', { method: 'POST', headers, body: JSON.stringify({ type: 'experience', text: 'PRIVATE_EVIDENCE' }) });
   assert.equal(saved.status, 201);
-  const run = await fetch(base + '/api/side-hustle/plan', { method: 'POST', headers: { ...headers, Accept: 'application/x-ndjson' } });
+  const run = await fetch(base + '/api/side-hustle/plan?focus=1', { method: 'POST', headers: { ...headers, Accept: 'application/x-ndjson' } });
   const reader = run.body.getReader();
   const first = new TextDecoder().decode((await reader.read()).value);
   assert.match(first, /"type":"checkpoint"/);
@@ -345,6 +356,10 @@ test('档案条数多但近期原文够短时直接读取，并补入明确指�
   assert.match(prompt, /^{"id":2,.*简短档案 2/gm);
   assert.match(prompt, /^{"id":41,.*简短档案 41/gm);
   assert.match(prompt, /^{"id":52,.*简短档案 52/gm);
+  const focused = await dossier.prompt({ focusId: 2 });
+  assert.match(focused.prompt, /用户选择从记录 #2 开始拟定一项本周实验/);
+  assert.match(focused.prompt, /^{"id":2,.*简短档案 2/gm);
+  await assert.rejects(dossier.prompt({ focusId: 999 }), /这条档案记录无法读取/);
   await writeFile(join(root, 'side-hustle-strategy.md'),
     '<!-- kestrelframe-journal:51 -->\n## 优势画像\n档案 #2、#3 与 #4 提供不同证据。\n');
   const update = await dossier.prompt();

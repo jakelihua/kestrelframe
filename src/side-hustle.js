@@ -30,19 +30,19 @@ function recordSize(records) {
   return records.reduce((size, { snippet }) => size + snippet.length + 1, 0);
 }
 
-function selectPlanningRecords(entries, previous, current, brief) {
+function selectPlanningRecords(entries, previous, current, brief, focusId) {
   const latest = entries.at(-1);
   const previousRevision = current?.revision;
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
   const priorReferences = referenceIds(previous).filter((id) => id <= previousRevision);
-  const sources = [...new Set([...priorReferences, ...referenceIds(latest.text), ...referenceIds(brief)])]
+  const sources = [...new Set([focusId, ...priorReferences, ...referenceIds(latest.text), ...referenceIds(brief)])]
     .map((id) => byId.get(id)).filter(Boolean);
   const carried = sources.filter((entry) => entry.id !== latest.id).slice(0, 2);
   const allSourcesIncluded = (records) => {
     const ids = new Set(records.map(({ id }) => id));
     return sources.every(({ id }) => ids.has(id));
   };
-  if (current && latest.experiment && latest.experiment.planRevision === previousRevision
+  if (!focusId && current && latest.experiment && latest.experiment.planRevision === previousRevision
     && latest.experiment.planHash === current.hash
     && latest.id === previousRevision + 1 && carried.length) {
     const review = boundedRecords([latest, ...sources]);
@@ -148,12 +148,15 @@ export async function createSideHustle(root) {
         return saveEntry({ type: 'review', text }, { planHash, requestId, current, ...facts });
       });
     },
-    async prompt({ brief = '' } = {}) {
+    async prompt({ brief = '', focusId } = {}) {
       const entries = await store.loadJournal();
       if (!entries.length) throw new Error('请先保存一条副业记录。');
+      if (focusId !== undefined && (!Number.isSafeInteger(focusId) || !entries.some(({ id }) => id === focusId))) {
+        throw new Error('这条档案记录无法读取，请重新选择。');
+      }
       const current = await strategy();
       const previous = current?.content?.slice(0, 4600) || '暂无';
-      const { records, catalog } = selectPlanningRecords(entries, previous, current, brief);
+      const { records, catalog } = selectPlanningRecords(entries, previous, current, brief, focusId);
       const includesExperiment = records.some(({ experiment }) => experiment);
       const revision = entries.at(-1).id;
       const label = '更新副业画像与行动规划 · 记录 #' + revision;
@@ -175,7 +178,8 @@ export async function createSideHustle(root) {
         '随后用 Markdown 写：## 优势画像、## 方向排序、## 7 天验证、## 30 天路线、## 下一次复盘。不要修改其它文件。',
         '方向排序用编号；7 天验证明确写「实验目标」「第一步」「时间预算」「观察信号」「判定范围」「继续」；30 天路线按「第 1 周：…」逐周列出。未来步骤要说明需要先看到的证据，不能把未来结果写成已经发生。',
         '每周只验证一个主要问题。「实验目标」「观察信号」「继续」须衡量同一种行为。「判定范围」说明达到门槛能确认什么，以及哪一步仍未知。确认收到只证明触达；能复述、纠正或追问具体内容最多证明看过或理解。试用要求对方明确说已完成指定操作，或给出可核对的操作、产物或使用结果；「打算用」「愿意用」「会按建议使用」都只是意向。用复述或追问当门槛时，目标只能验证理解；目标要验证试用时，门槛必须是实际使用。询价、同意报价和实际付款分开记录。',
-        '「第一步：」同一行写一个可马上开始的动作，明确对象和交付物，能在用户最短可用时间内开始。实验目标、执行对象、顺序和跟进规则必须和第 1 周一致；区分熟人和陌生客户，不混用。保留预算、保密和渠道限制，时间预算包括找人、等待或往返等已知开销。不可假设用户做过未被证实的准备工作。写明「停止或调整：」的条件。',
+        '实验目标、第一步和观察信号要使用同一种测试方法。若比较改前与改后，注明各用哪个版本；若验证同一版的复现一致性，注明两次都用同一版。提交前核对版本、动作和次数。',
+        '「第一步：」同一行写一个可马上开始的动作，明确对象和交付物，能在用户最短可用时间内开始。另起一行用「行动标题：」写不超过 24 字的第一步标题。实验目标、执行对象、顺序和跟进规则必须和第 1 周一致；区分熟人和陌生客户，不混用。保留预算、保密和渠道限制，时间预算包括找人、等待或往返等已知开销。不可假设用户做过未被证实的准备工作。写明「停止或调整：」的条件。',
         ...(includesExperiment ? [
           '有些复盘记录关联到一版已批准规划。「为什么调整」先用新记录 #编号和原文短句说明本轮实际行动与结果，再解释下一步。旧档案中的自检属于旧事实；只有新记录原文明确写出本轮做了自检、结果如何，才将这些写成这次结果。说明规则的条件句也不是档案事实。',
           '如果原始反馈明确说尚未照做或尚未试用，在「为什么调整」保留这个否定事实，不能写成材料被用上、被采纳或已试用。对方复述、追问又说下周愿试，准确结论是「已理解、有试用意向、尚未试用」。模拟记录也要区分情境里已发生的动作和还没发生的动作。原始反馈若明确记载对方已完成实际操作，可按该操作记录试用范围。',
@@ -184,6 +188,7 @@ export async function createSideHustle(root) {
           '在 7 天验证写「为什么调整：」，引用新 #记录，先写本次已观察的结果与范围，再写仍未知的事和对应的最小动作。已批准的原计划是历史提案，其中未执行或未汇报的步骤不能写成已经完成。',
         ] : []),
         ...(brief ? [brief] : []),
+        ...(focusId ? ['用户选择从记录 #' + focusId + ' 开始拟定一项本周实验。'] : []),
         ...(catalog.length ? [
           '优先使用已经提供的原文。原文足以完成规划时直接提交。只有关键判断缺少依据时，才根据目录预览用 read_evidence 读取最相关的编号。只引用本轮已看到原文的记录，省略未采用的目录项。重复读取可能只返回对本轮原文的引用。',
           '可按编号读取的档案目录：\n' + catalog.map(({ line }) => line).join('\n'),

@@ -6,7 +6,7 @@
 
 [**Download for macOS (v0.8.1)**](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-macOS-arm64.zip) · [Try the offline HTML demo](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-Activity-Mock.html) · [Release notes](https://github.com/jakelihua/kestrelframe/releases/tag/v0.8.1)
 
-![KestrelFrame side hustle route and interactive activity chart with fictional data](docs/activity-preview.jpg)
+![Redesigned KestrelFrame route with fictional data](docs/route-preview.jpg)
 
 Good side-hustle ideas rarely arrive as a complete business plan. They show up as the task people keep asking you to do, a workaround you built one evening, a skill you use without thinking, or a small test that taught you what customers actually care about. KestrelFrame helps you capture those signals, spot patterns across them, and turn a promising direction into something you can test this week.
 
@@ -114,9 +114,9 @@ The [experiment log](experiments/README.md) records the paired test protocol and
 
 ## Interface references
 
-The desktop workspace has three entries: **Explore**, **Side Hustle Route**, and **Journal**. The route opens with the recommended direction and a weekly experiment that gives you a first action, a budget, and a signal to observe. A four-week timeline shows suggested milestones and when to proceed. Open the analysis to see how your strengths, alternative directions, and review criteria trace back to journal records. Save your action and the observed result against the approved plan, then compare the proposed update with your previous action. Earlier UI explorations drew on [Shadcn Admin](https://shadcn-admin.netlify.app/).
+The desktop workspace has three entries: **Explore**, **Side Hustle Route**, and **Journal**. Start an experiment from a saved experience. The route opens with today's action, a way to log its result, this week's test, and the latest feedback. Review compares the current and proposed goals, actions, signals, and thresholds. Open an evidence reference in place and return to the same analysis. Earlier UI explorations drew on [Shadcn Admin](https://shadcn-admin.netlify.app/).
 
-The **Activity Chart** shows record counts by day. Select a day to inspect its entries and open the original journal notes. Saving an experiment result selects its date automatically so you can review the action and what happened together.
+The **Activity Chart** leads with the latest experiment result. Select a day for counts by category, then browse that day's results and expand its other notes. Saving a result selects its date automatically.
 
 ## Workspace and privacy
 
