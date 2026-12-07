@@ -49,3 +49,24 @@ A day number, a week range, or an unspecified block of work did not count as a c
 ## Next evaluation · 下一轮验证
 
 With consenting trial users, compare the initial plan against the next candidate on time to the first action and completion within seven days. Record whether participants correctly identify when to stop, whether the experiment fit their available time, and their reasons for dropping out. Keep raw journal entries out of evaluation artifacts. Run a small qualitative usability check before designing a powered study. Revenue and conversion require longer observation and separate evidence.
+
+## 002 · 长档案按需读取 / On-demand journal evidence
+
+把同一组 20 条虚构 HR 档案交给基线提交 `68a8454` 和按需读取版。两边用 `deepseek-flash`，每种方案跑一次，到文件待审批为止。输入 Token 统计到该状态为止各次响应提供的 `prompt_tokens`，包含工具往返。
+
+| 指标 | 基线 | 按需读取 |
+| --- | ---: | ---: |
+| 第一次请求的输入 Token | 5,353 | 2,151 |
+| 生成待审批草案前的输入 Token 合计 | 10,922 | 4,650 |
+| 模型响应次数 | 2 | 2 |
+| 保留旧提纲用于面试两人、新评分表仅自检、录用结果未知 | 3/3 | 3/3 |
+
+新版实际读取了记录 #18 的原文。两份草案均保留了指定事实。这组结果只覆盖一个合成案例和执行顺序。端到端延迟、更多档案长度下的成本和事实保留率需要重复测量。
+
+用已有的 `DEEPSEEK_API_KEY` 配置复跑。[实模对照脚本](long-journal-pilot.js) · [离线字符量和去重检查](check-context.js)
+
+```sh
+git clone https://github.com/jakelihua/kestrelframe.git /tmp/kestrelframe-baseline
+git -C /tmp/kestrelframe-baseline checkout --detach 68a8454
+node experiments/long-journal-pilot.js --baseline /tmp/kestrelframe-baseline
+```

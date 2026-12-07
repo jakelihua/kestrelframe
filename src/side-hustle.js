@@ -3,26 +3,53 @@ import { createWorkspace } from './workspace.js';
 
 export const strategyPath = 'side-hustle-strategy.md';
 export const strategyMarker = /^<!-- kestrelframe-journal:(\d+) -->\r?\n/;
+export const evidenceCatalogLimit = 32;
 const journalLock = '00000000-0000-0000-0000-000000000001';
 const categories = { idea: '点子', experience: '经验', feedback: '反馈', review: '复盘' };
+
+function boundedRecords(entries) {
+  const selected = new Map();
+  let remaining = 8400;
+  for (const entry of entries) {
+    if (selected.size === 20) break;
+    if (selected.has(entry.id)) continue;
+    const experiment = entry.experiment ? { planRevision: entry.experiment.planRevision } : undefined;
+    const snippet = JSON.stringify({ id: entry.id, type: categories[entry.type], text: entry.text, ...(experiment && { experiment }) });
+    if (snippet.length > remaining) continue;
+    selected.set(entry.id, { id: entry.id, snippet, experiment });
+    remaining -= snippet.length + 1;
+  }
+  return [...selected.values()].sort((a, b) => a.id - b.id);
+}
 
 function selectPlanningRecords(entries, previous, previousRevision) {
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
   const cited = [...new Set(Array.from(previous.matchAll(/#\s*(\d+)/g), ([, id]) => Number(id)))];
   const carried = cited.map((id) => byId.get(id))
     .filter((entry) => entry && entry.id <= previousRevision && !entry.experiment).slice(0, 2);
-  const selected = new Map();
-  let remaining = 8400;
-  for (const entry of [entries.at(-1), ...carried, ...entries.slice(-20).reverse()]) {
-    if (selected.size === 20) break;
-    if (selected.has(entry.id)) continue;
-    const experiment = entry.experiment ? { planRevision: entry.experiment.planRevision } : undefined;
-    const snippet = JSON.stringify({ id: entry.id, type: categories[entry.type], text: entry.text, ...(experiment && { experiment }) });
-    if (snippet.length > remaining) continue;
-    selected.set(entry.id, { snippet, experiment });
-    remaining -= snippet.length + 1;
+  const latest = entries.at(-1);
+  const inline = boundedRecords([latest, ...carried, ...entries.slice(-20).reverse()]);
+  if (entries.length <= 40 && inline.length === Math.min(20, entries.length)
+    && inline.reduce((size, { snippet }) => size + snippet.length + 1, 0) <= 4800) {
+    return { records: inline, catalog: [] };
   }
-  return [...selected.entries()].sort(([a], [b]) => a - b).map(([, value]) => value);
+
+  const lastReview = entries.slice(-20).findLast((entry) => entry.experiment);
+  const records = boundedRecords([latest, ...carried, ...(lastReview ? [lastReview] : [])]);
+  const immediate = new Set(records.map(({ id }) => id));
+  const catalog = [];
+  let remaining = Math.min(2400, 8400 - records.reduce((size, { snippet }) => size + snippet.length + 1, 0));
+  for (const entry of entries.slice(-40).reverse()) {
+    if (catalog.length === evidenceCatalogLimit) break;
+    if (immediate.has(entry.id)) continue;
+    const characters = Array.from(entry.text.replace(/\s+/g, ' '));
+    const preview = characters.slice(0, 64).join('') + (characters.length > 64 ? '…' : '');
+    const line = '#' + entry.id + ' ' + categories[entry.type] + ' ' + JSON.stringify(preview);
+    if (line.length + 1 > remaining) continue;
+    catalog.unshift({ id: entry.id, line });
+    remaining -= line.length + 1;
+  }
+  return catalog.length ? { records, catalog } : { records: inline, catalog: [] };
 }
 
 export async function createSideHustle(root) {
@@ -105,7 +132,7 @@ export async function createSideHustle(root) {
       if (!entries.length) throw new Error('请先保存一条副业记录。');
       const current = await strategy();
       const previous = current?.content?.slice(0, 4600) || '暂无';
-      const records = selectPlanningRecords(entries, previous, current?.revision);
+      const { records, catalog } = selectPlanningRecords(entries, previous, current?.revision);
       const includesExperiment = records.some(({ experiment }) => experiment);
       const revision = entries.at(-1).id;
       const label = '更新副业画像与行动规划 · 记录 #' + revision;
@@ -134,10 +161,14 @@ export async function createSideHustle(root) {
           '在 7 天验证写「为什么调整：」，引用新 #记录并写清它说明了什么、仍缺什么。已批准的原计划是历史提案，其中未执行或未汇报的步骤不能写成已经完成。',
         ] : []),
         ...(brief ? [brief] : []),
+        ...(catalog.length ? [
+          '下面的档案目录是截短的预览。需要用其中一条支持判断时，先用 read_evidence 读取该编号的完整原文。只引用本轮已看到原文的记录。重复读取可能只返回对本轮原文的引用。',
+          '可按编号读取的档案目录：\n' + catalog.map(({ line }) => line).join('\n'),
+        ] : []),
         '上一版策略：\n' + JSON.stringify(previous),
-        '用户原始记录（近期记录及仍相关的既有证据，含稳定编号）：\n' + records.map(({ snippet }) => snippet).join('\n'),
+        '用户原始记录（本轮已直接提供，含稳定编号）：\n' + records.map(({ snippet }) => snippet).join('\n'),
       ].join('\n\n');
-      return { prompt, label, strategyRevision: revision };
+      return { prompt, label, strategyRevision: revision, ...(catalog.length && { evidenceIds: catalog.map(({ id }) => id) }) };
     },
   };
 }

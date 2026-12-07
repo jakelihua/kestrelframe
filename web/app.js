@@ -23,7 +23,7 @@ const labels = {
 const steps = { pending: '待处理', in_progress: '进行中', done: '已完成' };
 const tools = {
   list_files: '查看目录', read_file: '读取文件', update_plan: '更新计划',
-  propose_file: '提出文件变更', delegate_readonly: '委派只读助手',
+  propose_file: '提出文件变更', delegate_readonly: '委派只读助手', read_evidence: '读取档案原文',
 };
 const eventTime = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const eventLabels = {
@@ -406,11 +406,12 @@ function approval(pending) {
       summary.append(row('原继续条件', before.condition));
     }
     if (summary.childElementCount) card.append(summary);
-    const previousRecords = new Set(citedRecords(pending.before || ''));
-    const sources = dossier.entries.filter(({ id }) => previousRecords.has(id) && id <= previousRevision);
+    const previousRecords = new Set(citedRecords(pending.before || '').filter((id) => id <= previousRevision));
+    const proposedRecords = new Set(citedRecords(pending.after));
+    const sources = dossier.entries.filter(({ id }) => id <= revision && (previousRecords.has(id) || proposedRecords.has(id)));
     if (sources.length) {
       const details = element('details', 'disclosure');
-      details.append(element('summary', '', '核对上一版的原始证据'));
+      details.append(element('summary', '', '核对计划引用的原始证据'));
       for (const entry of sources) {
         const source = element('details', 'approval-evidence');
         source.append(element('summary', '', '记录 #' + entry.id + ' · ' + categories[entry.type]),
@@ -986,8 +987,9 @@ function renderRunDetails() {
       : eventLabels[event.type] || event.type;
     const usage = [['input', '输入'], ['output', '输出'], ['cacheHit', '缓存命中'], ['cacheMiss', '缓存未命中']]
       .filter(([key]) => event.usage?.[key] !== undefined).map(([key, label]) => label + ' ' + event.usage[key]);
+    const evidence = event.evidenceId && (event.reused ? '引用记录 #' : '记录 #') + event.evidenceId;
     return {
-      title: [kind, tools[event.name] || event.name || event.path, usage.length && usage.join(' / ') + ' Token', event.ok === false && '未成功'].filter(Boolean).join(' · '),
+      title: [kind, tools[event.name] || event.name || event.path, evidence, usage.length && usage.join(' / ') + ' Token', event.ok === false && '未成功'].filter(Boolean).join(' · '),
       state: event.ok === false || event.type === 'model.error' ? 'error'
         : (event.type.startsWith('approval.') || event.type === 'tool.started' ? 'approval' : 'done'),
       time: event.time,

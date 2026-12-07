@@ -320,6 +320,59 @@ test('更新规划把上一版引用的历史证据和新实验结果放进同�
   assert.equal([...prompt.matchAll(/^{"id":/gm)].length, 20);
 });
 
+test('长档案只按目录读原文，跨恢复重复读取只返回同轮引用', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'kestrelframe-evidence-read-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const dossier = await createSideHustle(root);
+  for (let id = 1; id <= 20; id++) {
+    await dossier.add({ type: 'experience', text: '记录 ' + id + '，' + '背景材料。'.repeat(75) + '核对结果 ' + id });
+  }
+  const { prompt, ...options } = await dossier.prompt();
+  assert.ok(options.evidenceIds.includes(18));
+  assert.match(prompt, /^#18 经验/gm);
+  assert.doesNotMatch(prompt, /核对结果 18/);
+  assert.match(prompt, /核对结果 20/);
+  const read = (callId, id) => ({
+    id: callId, type: 'function', function: { name: 'read_evidence', arguments: JSON.stringify({ id }) },
+  });
+  const call = (...tool_calls) => ({ role: 'assistant', content: null, tool_calls });
+  const propose = (id, recordId) => call({
+    id, type: 'function', function: {
+      name: 'propose_file', arguments: JSON.stringify({ path: 'side-hustle-strategy.md', content: '## 优势画像\n见记录 #' + recordId }),
+    },
+  });
+  const first = await createHarness({ root, provider: {
+    async complete({ messages, tools }) {
+      assert.ok(tools.some(({ function: fn }) => fn.name === 'read_evidence'));
+      if (messages.at(-1).role === 'user') return call(read('first', 18));
+      throw new Error('受控断线');
+    },
+  } });
+  const paused = await first.run(prompt, options);
+  assert.equal(paused.status, 'model_error');
+  const newer = await dossier.add({ type: 'idea', text: 'NEXT_RUN_ONLY' });
+  const resumedHarness = await createHarness({ root, provider: {
+    async complete({ messages }) {
+      assert.ok(messages.some(({ tool_call_id, content }) => tool_call_id === 'first' && /核对结果 18/.test(content)));
+      if (messages.at(-1).tool_call_id === 'first') return call(read('duplicate', 18), read('out-of-catalog', newer.id));
+      const results = new Map(messages.filter(({ role }) => role === 'tool').map((message) => [
+        message.tool_call_id, JSON.parse(message.content),
+      ]));
+      assert.deepEqual(results.get('duplicate').data.reference, '#18');
+      assert.equal(results.get('duplicate').data.text, undefined);
+      assert.equal(results.get('out-of-catalog').ok, false);
+      assert.doesNotMatch(JSON.stringify(messages), /NEXT_RUN_ONLY/);
+      if (!results.has('unread-proposal')) return propose('unread-proposal', 17);
+      assert.match(results.get('unread-proposal').error, /未核对的引用：#17/);
+      return propose('read-proposal', 18);
+    },
+  } });
+  const resumed = await resumedHarness.resume(paused.id);
+  assert.equal(resumed.status, 'waiting_approval', resumed.error);
+  assert.match(resumed.pending.after, /见记录 #18/);
+  assert.deepEqual(resumed.events.filter(({ evidenceId }) => evidenceId === 18).map(({ reused }) => reused), [false, true]);
+});
+
 test('实验结果关联已批准快照，避免重复记录，并作为新证据进入规划', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'kestrelframe-result-'));
   t.after(() => rm(root, { recursive: true, force: true }));

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { strategyMarker, strategyPath } from './side-hustle.js';
+import { evidenceCatalogLimit, strategyMarker, strategyPath } from './side-hustle.js';
 import { atomicWrite, createStore, workspaceWriteLock } from './store.js';
 import { builtInTools, invoke, toolDefinitions, toolResult } from './tools.js';
 import { createWorkspace } from './workspace.js';
@@ -140,18 +140,65 @@ export async function createHarness({ root = process.cwd(), provider, tools = {}
     const response = toolResult(call, result);
     turn.messages.push(response);
     turn.queue.shift();
-    record(session, 'tool.completed', { name: call.function.name, callId: call.id, ok: result.ok });
+    const evidence = call.function.name === 'read_evidence' && session.mode === 'strategy' && result.ok
+      ? { evidenceId: result.data?.id, reused: Boolean(result.data?.reference) } : {};
+    record(session, 'tool.completed', { name: call.function.name, callId: call.id, ok: result.ok, ...evidence });
   }
 
-  function strategyTools(revision) {
+  function loadedEvidence(turn) {
+    return turn.messages.filter(({ role }) => role === 'tool')
+      .map(({ content }) => JSON.parse(content))
+      .filter(({ ok, data }) => ok && data?.kind === 'journal_evidence' && typeof data.text === 'string');
+  }
+
+  function evidenceReader(turn) {
+    const allowed = new Set(turn.evidenceIds);
+    let journal;
+    return {
+      description: 'Read the original text of one journal record from this plan’s catalog. Read only evidence needed for the decision.',
+      parameters: { type: 'object', properties: { id: { type: 'integer', minimum: 1 } }, required: ['id'], additionalProperties: false },
+      async run({ id }) {
+        if (!allowed.has(id)) throw new Error('只能读取本次规划目录中的记录编号。');
+        const loaded = loadedEvidence(turn);
+        if (loaded.some(({ data }) => data.id === id)) {
+          return { id, reference: '#' + id, note: '本轮前面的工具结果已包含该记录原文。' };
+        }
+        if (loaded.length >= 6) throw new Error('本次规划的原文读取额度已用完，请使用已读取的证据。');
+        journal ??= new Map((await store.loadJournal()).map((entry) => [entry.id, entry]));
+        const entry = journal.get(id);
+        if (!entry) throw new Error('这条记录已不可用，请使用仍可读取的证据。');
+        const data = {
+          kind: 'journal_evidence', id, type: entry.type, text: entry.text,
+          ...(entry.experiment && { planRevision: entry.experiment.planRevision }),
+        };
+        const size = JSON.stringify({ ok: true, data }).length;
+        if (loaded.reduce((sum, result) => sum + JSON.stringify(result).length, size) > 8400) {
+          throw new Error('本次规划的原文字符预算不足，请使用已读取的证据。');
+        }
+        return data;
+      },
+    };
+  }
+
+  function strategyTools(turn) {
+    const revision = turn.strategyRevision;
     return {
       update_plan: builtIn.update_plan,
+      ...(turn.evidenceIds?.length && { read_evidence: evidenceReader(turn) }),
       propose_file: {
         ...builtIn.propose_file,
         description: 'Submit the complete side-hustle strategy in ' + strategyPath + ' for review.',
         async run({ path, content }) {
           if (path !== strategyPath || typeof content !== 'string' || !content.trim()) {
             throw new Error('只允许提交 ' + strategyPath + ' 的非空规划内容。');
+          }
+          if (turn.evidenceIds?.length) {
+            const cited = new Set(Array.from(content.matchAll(/(?:^|[^#])#(\d+)/g), ([, id]) => Number(id)));
+            const loaded = new Set(loadedEvidence(turn).map(({ data }) => data.id));
+            const unread = turn.evidenceIds.filter((id) => cited.has(id) && !loaded.has(id));
+            if (unread.length) {
+              throw new Error('请先读原文或移除未核对的引用：' + unread.map((id) => '#' + id).join('、'));
+            }
           }
           const document = '<!-- kestrelframe-journal:' + revision + ' -->\n'
             + content.replace(strategyMarker, '').trim() + '\n';
@@ -167,7 +214,7 @@ export async function createHarness({ root = process.cwd(), provider, tools = {}
 
   async function drive(session) {
     const turn = session.turns.at(-1);
-    const available = turn.strategyRevision ? strategyTools(turn.strategyRevision)
+    const available = turn.strategyRevision ? strategyTools(turn)
       : session.mode === 'coach' ? {} : registry;
     const tools = available === registry ? definitions : toolDefinitions(available);
     session.status = 'running';
@@ -229,9 +276,12 @@ export async function createHarness({ root = process.cwd(), provider, tools = {}
     }
   }
 
-  async function startTurn(session, prompt, { label, strategyRevision } = {}) {
+  async function startTurn(session, prompt, { label, strategyRevision, evidenceIds } = {}) {
     if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 16_000) throw new Error('任务需为 1–16000 字符的文本。');
-    session.turns.push({ ...(label && { label }), ...(strategyRevision && { strategyRevision }), messages: [{ role: 'user', content: prompt }], queue: [], steps: 0, limit: maxSteps });
+    session.turns.push({
+      ...(label && { label }), ...(strategyRevision && { strategyRevision }),
+      ...(evidenceIds?.length && { evidenceIds }), messages: [{ role: 'user', content: prompt }], queue: [], steps: 0, limit: maxSteps,
+    });
     record(session, 'turn.started');
     return drive(session);
   }
@@ -274,6 +324,12 @@ export async function createHarness({ root = process.cwd(), provider, tools = {}
     async run(prompt, options) {
       if (options?.strategyRevision !== undefined && (!Number.isSafeInteger(options.strategyRevision) || options.strategyRevision < 1)) {
         throw new Error('副业档案版本无效。');
+      }
+      const evidenceIds = options?.evidenceIds;
+      if (evidenceIds !== undefined && (!options.strategyRevision || !Array.isArray(evidenceIds)
+        || evidenceIds.length > evidenceCatalogLimit || new Set(evidenceIds).size !== evidenceIds.length
+        || evidenceIds.some((id) => !Number.isSafeInteger(id) || id < 1 || id > options.strategyRevision))) {
+        throw new Error('副业档案目录无效。');
       }
       const id = randomUUID();
       return store.withLock(id, async () => {

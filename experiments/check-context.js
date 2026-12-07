@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHarness } from '../src/index.js';
@@ -79,6 +79,41 @@ try {
   assert.ok(!planning.prompt.includes('Beyond excerpt'));
   assert.equal((await reopened.inspect()).entries.length, 30);
 
+  const longRoot = join(root, 'long-journal');
+  await mkdir(longRoot);
+  const longJournal = await createSideHustle(longRoot);
+  const fixtures = [];
+  for (let id = 1; id <= 20; id++) {
+    fixtures.push(await longJournal.add({
+      type: 'experience', text: '合成记录 ' + id + '：' + '背景材料。'.repeat(70) + '原文核对标记 ' + id,
+    }));
+  }
+  const { prompt: longPrompt, ...longOptions } = await longJournal.prompt();
+  assert.ok(longOptions.evidenceIds.includes(18));
+  const baseline = fixtures.map(({ id, text }) => JSON.stringify({ id, type: '经验', text })).join('\n');
+  assert.ok(baseline.length <= 8400);
+  const initial = longPrompt.split('\n').filter((line) => /^(?:#\d+ 经验 |{"id":)/.test(line)).join('\n');
+  const traced = await createHarness({
+    root: longRoot,
+    provider: {
+      async complete({ messages }) {
+        if (messages.at(-1).role === 'tool') return reply;
+        return {
+          role: 'assistant', content: null,
+          tool_calls: ['first-read', 'repeat-read'].map((id) => ({
+            type: 'function', id, function: { name: 'read_evidence', arguments: '{"id":18}' },
+          })),
+        };
+      },
+    },
+  });
+  const completed = await traced.run(longPrompt, longOptions);
+  assert.equal(completed.status, 'completed');
+  const [firstRead, repeatRead] = completed.turns[0].messages.filter(({ role }) => role === 'tool');
+  assert.equal(JSON.parse(firstRead.content).data.text, fixtures[17].text);
+  assert.equal(JSON.parse(repeatRead.content).data.reference, '#18');
+  assert.ok(initial.length < baseline.length);
+
   console.log(JSON.stringify({
     conversation: {
       turn: 100,
@@ -90,6 +125,12 @@ try {
       actualContentCharacters: toolMessage.content.length,
     },
     memory: { savedEntries: 30, entriesInPrompt: ids.length, priorPlanCharacters: planExcerpt.length },
+    longJournal: {
+      eagerEvidenceCharacters: baseline.length,
+      initialEvidenceCharacters: initial.length,
+      firstReadCharacters: firstRead.content.length,
+      repeatedReadCharacters: repeatRead.content.length,
+    },
   }, null, 2));
 } finally {
   await rm(root, { recursive: true, force: true });
