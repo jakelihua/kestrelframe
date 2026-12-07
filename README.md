@@ -39,7 +39,7 @@ flowchart LR
 1. **Start with one example.** Open **开始探索** and describe one recent time someone asked for your help. The coach asks one useful question at a time. Choose **存这条经历** below any message to save it on its own, or **合并存档** to combine the remaining messages. Review and edit the draft before saving.
 2. **Capture what happened.** Add an idea, a concrete example, something someone told you, or the result of an experiment. Entries have stable IDs, so you can see what a profile claim is based on.
 3. **Generate or refresh your strategy.** The agent uses recent entries and the previous approved strategy. It proposes a single file, `side-hustle-strategy.md`. You can also ask for a fresh proposal when saving an entry.
-4. **Review the changes.** Check the goal, first action, budget, and conditions for moving forward. Expand the line-by-line diff or the full file as needed. The workspace file changes after approval.
+4. **Review the changes.** Check the goal, first action, budget, and conditions for moving forward. The evidence row states what the observed result can establish. Expand the line-by-line diff or the full file as needed. The workspace file changes after approval.
 5. **Bring back the results.** Open **记结果** from the weekly experiment and record what you did and what the other person actually did. The result stays linked to the exact approved plan. Use **根据结果更新** to review how the next proposal responds to it. A missing reply is a signal about reach, not proof that there is no demand.
 
 ## Run it

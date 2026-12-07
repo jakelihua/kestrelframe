@@ -399,7 +399,7 @@ function approval(pending) {
     if (after?.action) summary.append(row(firstPlan ? '先做什么' : '建议改为', after.action));
     else if (currentWeek) summary.append(row('本周安排', currentWeek.text));
     else summary.append(row('先做什么', '草案没有明确第一步，请展开原稿核对。'));
-    for (const [key, label] of [['budget', '时间与成本'], ['signal', '观察什么'], ['evidence', '沿用证据'], ['reason', '为什么调整'], ['condition', '继续条件'], ['stop', '停止或调整']]) {
+    for (const [key, label] of [['budget', '时间与成本'], ['signal', '观察什么'], ['scope', '能说明什么'], ['evidence', '沿用证据'], ['reason', '为什么调整'], ['condition', '继续条件'], ['stop', '停止或调整']]) {
       if (after?.[key]) summary.append(row(label, after[key]));
     }
     if (before?.condition && after?.condition && before.condition !== after.condition) {
@@ -913,7 +913,7 @@ function renderPortfolio() {
   const details = element('dl', 'experiment-rows');
   const currentWeek = weeks.find(({ week }) => week === 1);
   if (!summary?.action && currentWeek) details.append(row('本周安排', currentWeek.text));
-  for (const [key, label] of [['action', '先做什么'], ['channel', '在哪验证'], ['budget', '时间与成本'], ['signal', '观察什么']]) {
+  for (const [key, label] of [['action', '先做什么'], ['channel', '在哪验证'], ['budget', '时间与成本'], ['signal', '观察什么'], ['scope', '能说明什么']]) {
     if (summary?.[key]) details.append(row(label, summary[key]));
   }
   if (details.childElementCount) card.append(details);

@@ -68,6 +68,7 @@ test('行动卡保留有引号和冒号的多行第一步，以及继续和停�
     '观察信号：',
     '- 是否明确说已照做。',
     '- 是否指出一个具体卡点。',
+    '- **判定范围**：确认实际试用，付费意愿仍待验证。',
     '继续：至少一人明确说照做。',
     '停止（证据不足时）：仍只有客套回复，就先暂停。',
     '## 30 天路线',
@@ -81,6 +82,7 @@ test('行动卡保留有引号和冒号的多行第一步，以及继续和停�
     '2. 私发给原试用者，不索取客户资料。',
   ].join('\n'));
   assert.equal(summary.signal, '- 是否明确说已照做。\n- 是否指出一个具体卡点。');
+  assert.equal(summary.scope, '确认实际试用，付费意愿仍待验证。');
   assert.equal(summary.condition, '至少一人明确说照做。');
   assert.equal(summary.stop, '仍只有客套回复，就先暂停。');
   assert.equal(summary.reason, '只有礼貌回复，没有人确认使用。');
@@ -422,6 +424,14 @@ test('实验结果关联已批准快照，避免重复记录，并作为新证�
   assert.match(proposal.prompt, /触达证据不足，不能判定需求不成立/);
   assert.match(proposal.prompt, /不能断言渠道无效/);
   assert.match(proposal.prompt, /询价、同意报价和实际付款分开记录/);
+  assert.match(proposal.prompt, /仅当新记录明确写了本人自检及其差异时，才报告自检不一致/);
+  assert.match(proposal.prompt, /旧档案中的自检属于旧事实/);
+  assert.match(proposal.prompt, /本周第一步应修订产生分歧的标准，主要信号应是用同一材料复测的结果/);
+  assert.match(proposal.prompt, /一次自检差异不足以判定整个交付物、需求或副业方向不成立/);
+  assert.match(proposal.prompt, /「打算用」「愿意用」「会按建议使用」都只是意向/);
+  assert.match(proposal.prompt, /对方复述、追问又说下周愿试，准确结论是「已理解、有试用意向、尚未试用」/);
+  assert.match(proposal.prompt, /原始反馈若明确记载对方已完成实际操作，可按该操作记录试用范围/);
+  assert.match(proposal.prompt, /用复述或追问当门槛时，目标只能验证理解；目标要验证试用时，门槛必须是实际使用/);
   assert.match(proposal.prompt, /一周后零回复/);
 
   await writeFile(file, '<!-- kestrelframe-journal:2 -->\n## 7 天验证\n先验证触达。\n');
