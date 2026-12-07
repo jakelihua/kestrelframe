@@ -2,7 +2,7 @@
 
 **Build your side hustle from evidence, one small experiment at a time.**
 
-[简体中文](README.zh-CN.md) · [Build log](docs/build-log.md#english-summary) · [MIT License](LICENSE)
+[简体中文](README.zh-CN.md) · [Harness evaluation](#long-context-and-recovery) · [Build log](docs/build-log.md#english-summary) · [MIT License](LICENSE)
 
 [**Download for macOS (v0.8.1)**](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-macOS-arm64.zip) · [Try the offline HTML demo](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-Activity-Mock.html) · [Release notes](https://github.com/jakelihua/kestrelframe/releases/tag/v0.8.1)
 
@@ -75,6 +75,17 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173). Set `DEEPSEEK_API_KEY` in the envi
 - **Providers and tools can be extended.** Use DeepSeek, an OpenAI Chat Completions-compatible service, or a custom provider. JavaScript callers can embed `createHarness` and register their own tools.
 
 The provider and tool boundaries draw on [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), isolated delegation and planning draw on [Deep Agents](https://github.com/langchain-ai/deepagents), and review gates draw on [OpenCode](https://opencode.ai/docs/permissions/).
+
+### Long context and recovery
+
+| Mechanism | What we verified |
+| --- | --- |
+| **Conversation window.** Keep the current turn and up to three complete prior turns, with a 24,000-character budget for serialized prior turns. A read-only helper starts with its own context. | At turn 100 of a synthetic conversation, the serialized messages passed to the provider measured **13,294 characters**, compared with **365,797** if all prior turns were included. [Runtime](src/index.js#L40-L54) |
+| **Persistent memory.** Keep the full journal on disk. Planning includes up to 20 recent records within an 8,400-character budget and up to 4,600 characters from the previous approved plan. | After reopening the workspace, all **30** fixture records were present on disk. The planning prompt included the latest **20** and the expected **4,600-character** plan excerpt. [Planning prompt](src/side-hustle.js#L77-L92) |
+| **Tool output limit.** Large tool responses are marked as truncated and passed back as previews. | The synthetic tool result shrank from **60,021 to 8,036 characters** in the tool message content, and the original tool call ID was preserved. [Tool result handling](src/tools.js#L58-L64) |
+| **Recovery from checkpoints.** Model errors, step limits and approval gates preserve the state needed to resume. | During DeepSeek integration, consuming the pending tool queue also removed call records from conversation history. A separate queue now preserves the original calls, so the provider can match results to their IDs. Regression tests cover this pairing, resuming after a model error and resuming an approval across CLI processes. [Build log](docs/build-log.md#L11) · [Regression tests](test/harness.test.js) |
+
+Run `node experiments/check-context.js` to reproduce the three offline checks with a stub provider and synthetic data. Run `node --test` for the recovery tests. The reported sizes are JavaScript string lengths. Provider-reported token usage, billed cost, and answer quality on long inputs remain unmeasured. [Reproduction script](experiments/check-context.js)
 
 ## Research and product experiments
 

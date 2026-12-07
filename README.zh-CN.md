@@ -2,7 +2,7 @@
 
 **把零散的点子、做过的事和真实反馈，变成一条你能走下去的副业路线。**
 
-[English](README.md) · [制作日志](docs/build-log.md) · [MIT 许可证](LICENSE)
+[English](README.md) · [Harness 验证结果](#长上下文与任务恢复) · [制作日志](docs/build-log.md) · [MIT 许可证](LICENSE)
 
 [**下载 macOS 客户端（v0.8.1）**](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-macOS-arm64.zip) · [体验离线 HTML 演示](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-Activity-Mock.html) · [版本说明](https://github.com/jakelihua/kestrelframe/releases/tag/v0.8.1)
 
@@ -65,6 +65,17 @@ node src/web.js --root /path/to/your/venture
 - **模型和工具可以替换。** 支持 DeepSeek、兼容 Chat Completions 的模型服务和自定义适配器。JavaScript 项目可通过 `createHarness` 嵌入并注册工具。
 
 模型和工具扩展参考了 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)，任务计划与只读委派参考了 [Deep Agents](https://github.com/langchain-ai/deepagents)，可审批写入参考了 [OpenCode](https://opencode.ai/docs/permissions/)。
+
+### 长上下文与任务恢复
+
+| 机制 | 验证结果 |
+| --- | --- |
+| **对话窗口。** 保留当前轮与最近最多 3 轮完整历史，历史消息序列化后最多 24,000 字符。只读子 Agent 使用独立上下文。 | 在 100 轮模拟对话中，第 100 轮传给模型接口的消息序列化后为 **13,294 字符**，同一轮带上全部历史则是 **365,797 字符**。[运行时](src/index.js#L40-L54) |
+| **跨会话记忆。** 磁盘保留完整档案。生成规划时，最多带入近期 20 条记录，预算为 8,400 字符，同时读取上一版获批规划的前 4,600 字符。 | 重新打开工作区后，**30 条**模拟记录全部可读。新规划提示词带入了最新 **20 条**和上一版规划的 **4,600 字符**。[规划提示词](src/side-hustle.js#L77-L92) |
+| **工具输出裁剪。** 大结果会标记为已截断，并以预览形式回传。 | 一次模拟工具调用中，工具消息正文从 **60,021 字符降到 8,036 字符**，原调用 ID 随结果一起保留。[工具结果处理](src/tools.js#L58-L64) |
+| **检查点与任务恢复。** 模型报错、达到步数上限或等待审批时，运行时保留续跑所需的状态。 | DeepSeek 联调时，消费待执行队列曾误删历史调用，导致工具结果无法和原 ID 配对。修复后，待执行队列独立维护。回归测试覆盖了调用配对、模型报错续跑和 CLI 跨进程审批续跑。[制作日志](docs/build-log.md#L11) · [回归测试](test/harness.test.js) |
+
+运行 `node experiments/check-context.js` 可复现前三项离线检查，使用模拟模型接口和数据。运行 `node --test` 可验证恢复流程。上述数字按 JavaScript 字符串长度计，实际 Token 用量、账单成本和长输入下的回答质量尚未评估。[复现脚本](experiments/check-context.js)
 
 ## 研究依据与产品实验
 
