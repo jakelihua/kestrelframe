@@ -22,34 +22,55 @@ function boundedRecords(entries) {
   return [...selected.values()].sort((a, b) => a.id - b.id);
 }
 
-function selectPlanningRecords(entries, previous, previousRevision) {
-  const byId = new Map(entries.map((entry) => [entry.id, entry]));
-  const cited = [...new Set(Array.from(previous.matchAll(/#\s*(\d+)/g), ([, id]) => Number(id)))];
-  const carried = cited.map((id) => byId.get(id))
-    .filter((entry) => entry && entry.id <= previousRevision && !entry.experiment).slice(0, 2);
+function referenceIds(text) {
+  return Array.from(text.matchAll(/(?:^|[^#])#(\d+)/g), ([, id]) => Number(id));
+}
+
+function recordSize(records) {
+  return records.reduce((size, { snippet }) => size + snippet.length + 1, 0);
+}
+
+function selectPlanningRecords(entries, previous, current, brief) {
   const latest = entries.at(-1);
+  const previousRevision = current?.revision;
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  const priorReferences = referenceIds(previous).filter((id) => id <= previousRevision);
+  const sources = [...new Set([...priorReferences, ...referenceIds(latest.text), ...referenceIds(brief)])]
+    .map((id) => byId.get(id)).filter(Boolean);
+  const carried = sources.filter((entry) => entry.id !== latest.id).slice(0, 2);
+  const allSourcesIncluded = (records) => {
+    const ids = new Set(records.map(({ id }) => id));
+    return sources.every(({ id }) => ids.has(id));
+  };
+  if (current && latest.experiment && latest.experiment.planRevision === previousRevision
+    && latest.experiment.planHash === current.hash
+    && latest.id === previousRevision + 1 && carried.length) {
+    const review = boundedRecords([latest, ...sources]);
+    if (recordSize(review) <= 4800 && allSourcesIncluded(review)) return { records: review, catalog: [] };
+  }
+
   const inline = boundedRecords([latest, ...carried, ...entries.slice(-20).reverse()]);
-  if (entries.length <= 40 && inline.length === Math.min(20, entries.length)
-    && inline.reduce((size, { snippet }) => size + snippet.length + 1, 0) <= 4800) {
+  if (inline.length === Math.min(20, entries.length) && recordSize(inline) <= 4800 && allSourcesIncluded(inline)) {
     return { records: inline, catalog: [] };
   }
 
   const lastReview = entries.slice(-20).findLast((entry) => entry.experiment);
   const records = boundedRecords([latest, ...carried, ...(lastReview ? [lastReview] : [])]);
-  const immediate = new Set(records.map(({ id }) => id));
+  const included = new Set(records.map(({ id }) => id));
   const catalog = [];
-  let remaining = Math.min(2400, 8400 - records.reduce((size, { snippet }) => size + snippet.length + 1, 0));
-  for (const entry of entries.slice(-40).reverse()) {
+  let remaining = Math.min(2400, 8400 - recordSize(records));
+  for (const entry of [...sources, ...entries.slice(-40).reverse()]) {
     if (catalog.length === evidenceCatalogLimit) break;
-    if (immediate.has(entry.id)) continue;
+    if (included.has(entry.id)) continue;
     const characters = Array.from(entry.text.replace(/\s+/g, ' '));
     const preview = characters.slice(0, 64).join('') + (characters.length > 64 ? '…' : '');
     const line = '#' + entry.id + ' ' + categories[entry.type] + ' ' + JSON.stringify(preview);
     if (line.length + 1 > remaining) continue;
-    catalog.unshift({ id: entry.id, line });
+    catalog.push({ id: entry.id, line });
+    included.add(entry.id);
     remaining -= line.length + 1;
   }
-  return catalog.length ? { records, catalog } : { records: inline, catalog: [] };
+  return catalog.length ? { records, catalog: catalog.sort((a, b) => a.id - b.id) } : { records: inline, catalog: [] };
 }
 
 export async function createSideHustle(root) {
@@ -132,7 +153,7 @@ export async function createSideHustle(root) {
       if (!entries.length) throw new Error('请先保存一条副业记录。');
       const current = await strategy();
       const previous = current?.content?.slice(0, 4600) || '暂无';
-      const { records, catalog } = selectPlanningRecords(entries, previous, current?.revision);
+      const { records, catalog } = selectPlanningRecords(entries, previous, current, brief);
       const includesExperiment = records.some(({ experiment }) => experiment);
       const revision = entries.at(-1).id;
       const label = '更新副业画像与行动规划 · 记录 #' + revision;
@@ -162,7 +183,7 @@ export async function createSideHustle(root) {
         ] : []),
         ...(brief ? [brief] : []),
         ...(catalog.length ? [
-          '下面的档案目录是截短的预览。需要用其中一条支持判断时，先用 read_evidence 读取该编号的完整原文。只引用本轮已看到原文的记录。重复读取可能只返回对本轮原文的引用。',
+          '优先使用已经提供的原文。原文足以完成规划时直接提交。只有关键判断缺少依据时，才根据目录预览用 read_evidence 读取最相关的编号。只引用本轮已看到原文的记录，省略未采用的目录项。重复读取可能只返回对本轮原文的引用。',
           '可按编号读取的档案目录：\n' + catalog.map(({ line }) => line).join('\n'),
         ] : []),
         '上一版策略：\n' + JSON.stringify(previous),

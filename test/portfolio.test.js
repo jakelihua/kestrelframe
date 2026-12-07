@@ -307,17 +307,47 @@ test('更新规划把上一版引用的历史证据和新实验结果放进同�
   for (let index = 0; index < 24; index++) {
     await dossier.add({ type: 'idea', text: '补记 ' + index });
   }
-  await writeFile(join(root, 'side-hustle-strategy.md'), '<!-- kestrelframe-journal:25 -->\n## 优势画像\n主管使用过旧提纲 #1。\n');
+  const file = join(root, 'side-hustle-strategy.md');
+  const plan = '<!-- kestrelframe-journal:25 -->\n## 优势画像\n主管使用过旧提纲 #1。\n';
+  await writeFile(file, plan);
   const { strategy } = await dossier.inspect();
   await dossier.recordResult({
     requestId: randomUUID(), planHash: strategy.hash,
     action: '用虚构回答自测新版评分表', outcome: '两次评分不一致，新版没有第三方试用',
   });
-  const { prompt } = await dossier.prompt();
+  const { prompt, evidenceIds } = await dossier.prompt();
   assert.match(prompt, /"id":1,.*主管已经拿旧提纲面了两人/);
   assert.match(prompt, /"id":26,.*新版没有第三方试用/);
   assert.match(prompt, /不得把新版尚未试用写成旧提纲从未使用/);
-  assert.equal([...prompt.matchAll(/^{"id":/gm)].length, 20);
+  assert.deepEqual(Array.from(prompt.matchAll(/^{"id":(\d+),/gm), ([, id]) => Number(id)), [1, 26]);
+  assert.equal(evidenceIds, undefined);
+  await writeFile(file, plan + '\n这份文件在复盘后曾被编辑。\n');
+  const edited = await dossier.prompt();
+  assert.equal([...edited.prompt.matchAll(/^{"id":/gm)].length, 20);
+  await writeFile(file, plan);
+  await dossier.add({ type: 'feedback', text: '复盘后又出现了需要纳入规划的新反馈。' });
+  const followUp = await dossier.prompt();
+  assert.match(followUp.prompt, /"id":27,.*复盘后又出现/);
+  assert.match(followUp.prompt, /"id":1,.*主管已经拿旧提纲面了两人/);
+});
+
+test('档案条数多但近期原文够短时直接读取，并补入明确指定的早期证据', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'kestrelframe-compact-read-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const dossier = await createSideHustle(root);
+  for (let index = 1; index <= 52; index++) {
+    await dossier.add({ type: 'experience', text: '简短档案 ' + index });
+  }
+  const { prompt, evidenceIds } = await dossier.prompt({ brief: '结合 #2 和 #41。' });
+  assert.equal(evidenceIds, undefined);
+  assert.match(prompt, /^{"id":2,.*简短档案 2/gm);
+  assert.match(prompt, /^{"id":41,.*简短档案 41/gm);
+  assert.match(prompt, /^{"id":52,.*简短档案 52/gm);
+  await writeFile(join(root, 'side-hustle-strategy.md'),
+    '<!-- kestrelframe-journal:51 -->\n## 优势画像\n档案 #2、#3 与 #4 提供不同证据。\n');
+  const update = await dossier.prompt();
+  assert.match(update.prompt, /^#4 经验 "简短档案 4"/m);
+  assert.ok(update.evidenceIds.includes(4));
 });
 
 test('长档案只按目录读原文，跨恢复重复读取只返回同轮引用', async (t) => {

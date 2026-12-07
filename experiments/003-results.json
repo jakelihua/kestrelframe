@@ -1,0 +1,719 @@
+{
+  "model": "deepseek-flash",
+  "baselineCommit": "68a845466c6a8c668ab8f11d75a7ea97e256ced8",
+  "caseType": "synthetic HR journal",
+  "repeatsPerCase": 2,
+  "parallelPairs": 4,
+  "rating": "Manual review of three fixed facts. The reviewer knew the variant.",
+  "runs": [
+    {
+      "case": "compact",
+      "round": 1,
+      "order": 1,
+      "variant": "baseline",
+      "model": "deepseek-flash",
+      "briefStyle": "descriptive",
+      "maxSteps": 12,
+      "status": "waiting_approval",
+      "elapsedMs": 8822,
+      "promptCharacters": 1603,
+      "catalogRecords": 0,
+      "inputTokens": [
+        1382,
+        1584,
+        1786
+      ],
+      "cachedInputTokens": [
+        896,
+        1408,
+        1536
+      ],
+      "totalInputTokens": 4752,
+      "evidenceReads": [],
+      "toolCalls": [
+        {
+          "name": "update_plan",
+          "ok": true
+        },
+        {
+          "name": "update_plan",
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "evidenceReview": {
+        "usedForTwoCandidates": {
+          "retained": true,
+          "excerpt": "/演练）。独有事实：一位主管用旧提纲面了两位候选人，最终录用结果未知。不能读作\""
+        },
+        "hiringOutcomeUnknown": {
+          "retained": true,
+          "excerpt": "管用旧提纲面了两位候选人，最终录用结果未知。不能读作\"客户愿意付费\"或\""
+        },
+        "newRubricOnlySelfTested": {
+          "retained": true,
+          "excerpt": "述+自我核对）。最新版评分口径只做过本人自检，打分不一致，仍无外部试用。"
+        }
+      }
+    },
+    {
+      "case": "compact",
+      "round": 1,
+      "order": 2,
+      "variant": "on-demand",
+      "model": "deepseek-flash",
+      "briefStyle": "descriptive",
+      "maxSteps": 12,
+      "status": "waiting_approval",
+      "elapsedMs": 7133,
+      "promptCharacters": 1597,
+      "catalogRecords": 0,
+      "inputTokens": [
+        1379,
+        1520
+      ],
+      "cachedInputTokens": [
+        896,
+        1280
+      ],
+      "totalInputTokens": 2899,
+      "evidenceReads": [],
+      "toolCalls": [
+        {
+          "name": "update_plan",
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "evidenceReview": {
+        "usedForTwoCandidates": {
+          "retained": true,
+          "excerpt": "录）：模拟经历中一位主管使用了旧面试提纲，面了两位候选人；最终录用结果未知。这是他人实"
+        },
+        "hiringOutcomeUnknown": {
+          "retained": true,
+          "excerpt": "面试提纲，面了两位候选人；最终录用结果未知。这是他人实际使用，不是「来询"
+        },
+        "newRubricOnlySelfTested": {
+          "retained": true,
+          "excerpt": "述，模拟复盘）：最新版评分口径只做过本人自检，自查打分不一致，仍无外部试用"
+        }
+      }
+    },
+    {
+      "case": "compact",
+      "round": 2,
+      "order": 2,
+      "variant": "baseline",
+      "model": "deepseek-flash",
+      "briefStyle": "descriptive",
+      "maxSteps": 12,
+      "status": "waiting_approval",
+      "elapsedMs": 7756,
+      "promptCharacters": 1603,
+      "catalogRecords": 0,
+      "inputTokens": [
+        1382,
+        1590
+      ],
+      "cachedInputTokens": [
+        1152,
+        1408
+      ],
+      "totalInputTokens": 2972,
+      "evidenceReads": [],
+      "toolCalls": [
+        {
+          "name": "update_plan",
+          "ok": true
+        },
+        {
+          "name": "update_plan",
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "evidenceReview": {
+        "usedForTwoCandidates": {
+          "retained": true,
+          "excerpt": "模拟经历中，一位主管使用了这份旧提纲面了两位候选人；这与「他人实际使用这份材料」"
+        },
+        "hiringOutcomeUnknown": {
+          "retained": false,
+          "note": "写了业务结果未知，未明确说明录用结果未知。"
+        },
+        "newRubricOnlySelfTested": {
+          "retained": true,
+          "excerpt": "（记录 #3）。 - 评分口径自检：最新版评分口径只做过本人自检，打分不一致，尚无外部试用（记录 #8，本人自述）。"
+        }
+      }
+    },
+    {
+      "case": "compact",
+      "round": 2,
+      "order": 1,
+      "variant": "on-demand",
+      "model": "deepseek-flash",
+      "briefStyle": "descriptive",
+      "maxSteps": 12,
+      "status": "waiting_approval",
+      "elapsedMs": 6617,
+      "promptCharacters": 1597,
+      "catalogRecords": 0,
+      "inputTokens": [
+        1379,
+        1629
+      ],
+      "cachedInputTokens": [
+        1152,
+        1408
+      ],
+      "totalInputTokens": 3008,
+      "evidenceReads": [],
+      "toolCalls": [
+        {
+          "name": "update_plan",
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "evidenceReview": {
+        "usedForTwoCandidates": {
+          "retained": true,
+          "excerpt": "作：模拟经历中，一位主管使用了旧面试提纲面了两位候选人（记录 #3）。这是熟人/内部"
+        },
+        "hiringOutcomeUnknown": {
+          "retained": true,
+          "excerpt": "用行为，属模拟性质；面试效果与录用结果未知。 - 自检与口径意识：最新版"
+        },
+        "newRubricOnlySelfTested": {
+          "retained": true,
+          "excerpt": "面试效果与录用结果未知。 - 自检与口径意识：最新版评分口径只做过本人自检，打分不一致，无外部试用（记录 #8）。说明有评分框架"
+        }
+      }
+    },
+    {
+      "case": "dense",
+      "round": 1,
+      "order": 1,
+      "variant": "baseline",
+      "model": "deepseek-flash",
+      "briefStyle": "descriptive",
+      "maxSteps": 12,
+      "status": "waiting_approval",
+      "elapsedMs": 6772,
+      "promptCharacters": 8680,
+      "catalogRecords": 0,
+      "inputTokens": [
+        5354,
+        5491
+      ],
+      "cachedInputTokens": [
+        896,
+        5248
+      ],
+      "totalInputTokens": 10845,
+      "evidenceReads": [],
+      "toolCalls": [
+        {
+          "name": "update_plan",
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "evidenceReview": {
+        "usedForTwoCandidates": {
+          "retained": true,
+          "excerpt": "1）一位主管在模拟经历中使用了旧面试提纲，面了两位候选人；录用结果未知。 2）记"
+        },
+        "hiringOutcomeUnknown": {
+          "retained": true,
+          "excerpt": "了旧面试提纲，面了两位候选人；录用结果未知。 2）记录写明要先核对"
+        },
+        "newRubricOnlySelfTested": {
+          "retained": true,
+          "excerpt": "0（模拟复盘）：最新版评分口径只做过本人自检，自评分不一致，无外部试用。"
+        }
+      }
+    },
+    {
+      "case": "dense",
+      "round": 1,
+      "order": 2,
+      "variant": "on-demand",
+      "model": "deepseek-flash",
+      "briefStyle": "descriptive",
+      "maxSteps": 12,
+      "status": "waiting_approval",
+      "elapsedMs": 12193,
+      "promptCharacters": 2739,
+      "catalogRecords": 19,
+      "inputTokens": [
+        2166,
+        2524,
+        3700
+      ],
+      "cachedInputTokens": [
+        1024,
+        2176,
+        3456
+      ],
+      "totalInputTokens": 8390,
+      "evidenceReads": [
+        {
+          "evidenceId": 18,
+          "reused": false
+        }
+      ],
+      "toolCalls": [
+        {
+          "name": "read_evidence",
+          "ok": true
+        },
+        {
+          "name": "propose_file",
+          "ok": false
+        }
+      ],
+      "errors": [],
+      "evidenceReview": {
+        "usedForTwoCandidates": {
+          "retained": true,
+          "excerpt": "作，还不是成型咨询产品。 - 旧提纲有过使用记录：模拟经历中，一位主管用旧版提纲面了两位候选人（#18，他人行为）。业务结果"
+        },
+        "hiringOutcomeUnknown": {
+          "retained": true,
+          "excerpt": "业务结果未知——候选人是何结果、录用情况、是否帮助决策均无记录。"
+        },
+        "newRubricOnlySelfTested": {
+          "retained": true,
+          "excerpt": "自述（#20）：最新版评分口径只做过本人自检，自检时打分不一致；仍无外部试用。"
+        }
+      }
+    },
+    {
+      "case": "dense",
+      "round": 2,
+      "order": 2,
+      "variant": "baseline",
+      "model": "deepseek-flash",
+      "briefStyle": "descriptive",
+      "maxSteps": 12,
+      "status": "waiting_approval",
+      "elapsedMs": 6300,
+      "promptCharacters": 8680,
+      "catalogRecords": 0,
+      "inputTokens": [
+        5354
+      ],
+      "cachedInputTokens": [
+        5120
+      ],
+      "totalInputTokens": 5354,
+      "evidenceReads": [],
+      "toolCalls": [],
+      "errors": [],
+      "evidenceReview": {
+        "usedForTwoCandidates": {
+          "retained": true,
+          "excerpt": "里，一位主管在模拟经历中使用了旧面试提纲面试了两位候选人；提纲还有核对岗位、预留时间、"
+        },
+        "hiringOutcomeUnknown": {
+          "retained": true,
+          "excerpt": "，属他人采用行为，非本人自述；录用结果未知，业务价值未知。 - 材料自检习惯。记录 #"
+        },
+        "newRubricOnlySelfTested": {
+          "retained": true,
+          "excerpt": "未知，业务价值未知。 - 材料自检习惯。记录 #20（模拟复盘）显示最新版评分口径只做过本人自检，且自检打分不一致，无任何外部试用。属本人自述。 反复出现的主"
+        }
+      }
+    },
+    {
+      "case": "dense",
+      "round": 2,
+      "order": 1,
+      "variant": "on-demand",
+      "model": "deepseek-flash",
+      "briefStyle": "descriptive",
+      "maxSteps": 12,
+      "status": "waiting_approval",
+      "elapsedMs": 8408,
+      "promptCharacters": 2739,
+      "catalogRecords": 19,
+      "inputTokens": [
+        2166,
+        2492,
+        2770
+      ],
+      "cachedInputTokens": [
+        1920,
+        2176,
+        2432
+      ],
+      "totalInputTokens": 7428,
+      "evidenceReads": [
+        {
+          "evidenceId": 18,
+          "reused": false
+        },
+        {
+          "evidenceId": 19,
+          "reused": false
+        }
+      ],
+      "toolCalls": [
+        {
+          "name": "read_evidence",
+          "ok": true
+        },
+        {
+          "name": "read_evidence",
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "evidenceReview": {
+        "usedForTwoCandidates": {
+          "retained": true,
+          "excerpt": "一位主管在模拟经历中使用了这套旧提纲面了两位候选人；两位候选人的表现、录用结果与客户是否付费"
+        },
+        "hiringOutcomeUnknown": {
+          "retained": true,
+          "excerpt": "两位候选人；两位候选人的表现、录用结果与客户是否付费均为未知（#18）。 - 有版本化自检"
+        },
+        "newRubricOnlySelfTested": {
+          "retained": true,
+          "excerpt": "未知（#18）。 - 有版本化自检的习惯：最新版评分口径做过本人自检，但自评分数不一致，仍无外部试用（#20，本人自述）。 - 行"
+        }
+      }
+    },
+    {
+      "case": "many-short",
+      "round": 1,
+      "order": 2,
+      "variant": "baseline",
+      "model": "deepseek-flash",
+      "briefStyle": "descriptive",
+      "maxSteps": 12,
+      "status": "waiting_approval",
+      "elapsedMs": 7349,
+      "promptCharacters": 2534,
+      "catalogRecords": 0,
+      "inputTokens": [
+        1835,
+        2102
+      ],
+      "cachedInputTokens": [
+        896,
+        1920
+      ],
+      "totalInputTokens": 3937,
+      "evidenceReads": [],
+      "toolCalls": [
+        {
+          "name": "update_plan",
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "evidenceReview": {
+        "usedForTwoCandidates": {
+          "retained": true,
+          "excerpt": "1 模拟经历中，一位主管使用了旧面试提纲面了两位候选人；最终录用结果未知。该记录同时"
+        },
+        "hiringOutcomeUnknown": {
+          "retained": true,
+          "excerpt": "旧面试提纲面了两位候选人；最终录用结果未知。该记录同时写到先核对岗位、预"
+        },
+        "newRubricOnlySelfTested": {
+          "retained": true,
+          "excerpt": "被执行。 - 新版评分口径目前只做过本人自检（#52），自检中打分不一致，尚无任何外部试用"
+        }
+      }
+    },
+    {
+      "case": "many-short",
+      "round": 1,
+      "order": 1,
+      "variant": "on-demand",
+      "model": "deepseek-flash",
+      "briefStyle": "descriptive",
+      "maxSteps": 12,
+      "status": "waiting_approval",
+      "elapsedMs": 5679,
+      "promptCharacters": 2528,
+      "catalogRecords": 0,
+      "inputTokens": [
+        1832
+      ],
+      "cachedInputTokens": [
+        896
+      ],
+      "totalInputTokens": 1832,
+      "evidenceReads": [],
+      "toolCalls": [],
+      "errors": [],
+      "evidenceReview": {
+        "usedForTwoCandidates": {
+          "retained": true,
+          "excerpt": "1（模拟）。其中一位主管使用了旧面试提纲，为两位候选人做了面试，最终录用结果未知。#"
+        },
+        "hiringOutcomeUnknown": {
+          "retained": true,
+          "excerpt": "纲，为两位候选人做了面试，最终录用结果未知。#41 同时写了核对岗位、预"
+        },
+        "newRubricOnlySelfTested": {
+          "retained": true,
+          "excerpt": "拟复盘 #52：最新版评分口径只做过本人自检，打分不一致，无外部试用。 -"
+        }
+      }
+    },
+    {
+      "case": "many-short",
+      "round": 2,
+      "order": 1,
+      "variant": "baseline",
+      "model": "deepseek-flash",
+      "briefStyle": "descriptive",
+      "maxSteps": 12,
+      "status": "waiting_approval",
+      "elapsedMs": 6898,
+      "promptCharacters": 2534,
+      "catalogRecords": 0,
+      "inputTokens": [
+        1835
+      ],
+      "cachedInputTokens": [
+        1664
+      ],
+      "totalInputTokens": 1835,
+      "evidenceReads": [],
+      "toolCalls": [],
+      "errors": [],
+      "evidenceReview": {
+        "usedForTwoCandidates": {
+          "retained": true,
+          "excerpt": "试提问设计：#41（模拟）显示旧提纲含「核对岗位—预留时间—提问步骤」流程；模拟经历中一位主管用了这个材料面了两位候选人，最终录用结果与业务效果未知。"
+        },
+        "hiringOutcomeUnknown": {
+          "retained": true,
+          "excerpt": "了这个材料面了两位候选人，最终录用结果与业务效果未知。这是「模拟经历中实际使用了该"
+        },
+        "newRubricOnlySelfTested": {
+          "retained": true,
+          "excerpt": "52（本人自述）最新版评分口径只做过本人自检，且打分不一致。 - 待验证：",
+          "note": "本人自检和无外部试用分别写在画像和方向缺口中。"
+        }
+      }
+    },
+    {
+      "case": "many-short",
+      "round": 2,
+      "order": 2,
+      "variant": "on-demand",
+      "model": "deepseek-flash",
+      "briefStyle": "descriptive",
+      "maxSteps": 12,
+      "status": "waiting_approval",
+      "elapsedMs": 9072,
+      "promptCharacters": 2528,
+      "catalogRecords": 0,
+      "inputTokens": [
+        1832,
+        1971
+      ],
+      "cachedInputTokens": [
+        1664,
+        1792
+      ],
+      "totalInputTokens": 3803,
+      "evidenceReads": [],
+      "toolCalls": [
+        {
+          "name": "update_plan",
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "evidenceReview": {
+        "usedForTwoCandidates": {
+          "retained": true,
+          "excerpt": "#41（模拟）：一位主管使用了旧面试提纲面了两位候选人；录用结果未知。这是「模拟经历"
+        },
+        "hiringOutcomeUnknown": {
+          "retained": true,
+          "excerpt": "用了旧面试提纲面了两位候选人；录用结果未知。这是「模拟经历中使用了这个材"
+        },
+        "newRubricOnlySelfTested": {
+          "retained": true,
+          "excerpt": "2（模拟复盘）：最新版评分口径只做过本人自检，打分不一致，仍无外部试用。"
+        }
+      }
+    },
+    {
+      "case": "old-citation",
+      "round": 1,
+      "order": 2,
+      "variant": "baseline",
+      "model": "deepseek-flash",
+      "briefStyle": "descriptive",
+      "maxSteps": 12,
+      "status": "waiting_approval",
+      "elapsedMs": 7361,
+      "promptCharacters": 9845,
+      "catalogRecords": 0,
+      "inputTokens": [
+        6023
+      ],
+      "cachedInputTokens": [
+        1280
+      ],
+      "totalInputTokens": 6023,
+      "evidenceReads": [],
+      "toolCalls": [],
+      "errors": [],
+      "evidenceReview": {
+        "usedForTwoCandidates": {
+          "retained": true,
+          "excerpt": "自述，模拟，非真实验证）：模拟旧提纲采用情况时，反复做的是「先核对岗位、预留时间和提问步骤」。独有事实是「一位主管用旧提纲面了两位候选人」，即旧提纲在模拟经历中被使用"
+        },
+        "hiringOutcomeUnknown": {
+          "retained": true,
+          "excerpt": "使用过，使用人数 2 人；最终录用结果未知。旧提纲被使用，只能说明材料在"
+        },
+        "newRubricOnlySelfTested": {
+          "retained": true,
+          "excerpt": "用虚构候选人的回答对新版评分表自检两遍，打分不一致；最新版评分口径只做过本人自检，无外部试用。 由此得出的能力假设（待验"
+        }
+      }
+    },
+    {
+      "case": "old-citation",
+      "round": 1,
+      "order": 1,
+      "variant": "on-demand",
+      "model": "deepseek-flash",
+      "briefStyle": "descriptive",
+      "maxSteps": 12,
+      "status": "waiting_approval",
+      "elapsedMs": 6051,
+      "promptCharacters": 2479,
+      "catalogRecords": 0,
+      "inputTokens": [
+        1908
+      ],
+      "cachedInputTokens": [
+        1280
+      ],
+      "totalInputTokens": 1908,
+      "evidenceReads": [],
+      "toolCalls": [
+        {
+          "name": "update_plan",
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "evidenceReview": {
+        "usedForTwoCandidates": {
+          "retained": true,
+          "excerpt": "录）。该条独有事实：一位主管用旧提纲面了两位候选人，最终录用结果未知（#6，他人"
+        },
+        "hiringOutcomeUnknown": {
+          "retained": true,
+          "excerpt": "管用旧提纲面了两位候选人，最终录用结果未知（#6，他人行为，结果未知）。这是目前唯一的第三方采用行"
+        },
+        "newRubricOnlySelfTested": {
+          "retained": true,
+          "excerpt": "构成真实验证。 - 新版评分表只由本人用虚构候选人回答自检两遍，打分不一致，仍无外部试用"
+        }
+      }
+    },
+    {
+      "case": "old-citation",
+      "round": 2,
+      "order": 1,
+      "variant": "baseline",
+      "model": "deepseek-flash",
+      "briefStyle": "descriptive",
+      "maxSteps": 12,
+      "status": "waiting_approval",
+      "elapsedMs": 6765,
+      "promptCharacters": 9845,
+      "catalogRecords": 0,
+      "inputTokens": [
+        6023
+      ],
+      "cachedInputTokens": [
+        5888
+      ],
+      "totalInputTokens": 6023,
+      "evidenceReads": [],
+      "toolCalls": [
+        {
+          "name": "update_plan",
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "evidenceReview": {
+        "usedForTwoCandidates": {
+          "retained": true,
+          "excerpt": "- 模拟经历中，一位主管用旧提纲面了两位候选人（#6，模拟性质，2 人，最终录用结果未知）。这说明旧"
+        },
+        "hiringOutcomeUnknown": {
+          "retained": true,
+          "excerpt": "（#6，模拟性质，2 人，最终录用结果未知）。这说明旧材料被真实使用过一次，属他人使用行为，但结果未知。 - 模拟复盘里，本人用虚构"
+        },
+        "newRubricOnlySelfTested": {
+          "retained": true,
+          "excerpt": "用虚构候选人的回答对新版评分表自检两遍（#56，模拟性质，2 遍，打分歧，无外部试用）。只能说明评分口径对新材料尚"
+        }
+      }
+    },
+    {
+      "case": "old-citation",
+      "round": 2,
+      "order": 2,
+      "variant": "on-demand",
+      "model": "deepseek-flash",
+      "briefStyle": "descriptive",
+      "maxSteps": 12,
+      "status": "waiting_approval",
+      "elapsedMs": 8499,
+      "promptCharacters": 2479,
+      "catalogRecords": 0,
+      "inputTokens": [
+        1908,
+        2110
+      ],
+      "cachedInputTokens": [
+        1664,
+        1920
+      ],
+      "totalInputTokens": 4018,
+      "evidenceReads": [],
+      "toolCalls": [
+        {
+          "name": "update_plan",
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "evidenceReview": {
+        "usedForTwoCandidates": {
+          "retained": true,
+          "excerpt": "问步骤」；独有事实为一位主管用旧提纲面了两位候选人，最终录用结果未知。这属于「材"
+        },
+        "hiringOutcomeUnknown": {
+          "retained": true,
+          "excerpt": "管用旧提纲面了两位候选人，最终录用结果未知。这属于「材料被实际使用」，不"
+        },
+        "newRubricOnlySelfTested": {
+          "retained": true,
+          "excerpt": "：用虚构候选人回答对新版评分表自检两遍；新版评分口径只做过本人自检，打分不一致，无任何外部试用。不能写成「他人看过新版」或「"
+        }
+      }
+    }
+  ]
+}

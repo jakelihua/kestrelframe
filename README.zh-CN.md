@@ -76,7 +76,7 @@ node src/web.js --root /path/to/your/venture
 - **限制工具结果正文，保留协议字段。** Anthropic 把原始工具输出列为可精简的上下文来源。KestrelFrame 将超长结果变为带截断标记的预览。DeepSeek Chat Completions 要求助手的 `tool_calls` 后紧跟逐项匹配的工具消息，因此裁剪仅作用于正文，执行队列也独立于消息历史。[Anthropic 上下文工程指南](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents#compaction) · [DeepSeek 工具调用协议](https://api-docs.deepseek.com/guides/tool_calls/#inserting-tool-calls-mid-conversation)
 - **任务恢复依靠持久化检查点。** LangGraph 的持久化文档将检查点用于跨轮状态、故障恢复和人工介入。KestrelFrame 在执行边界保存会话和待处理调用，恢复时从存档继续。文件写入借鉴 OpenCode 的 `ask` 审批机制，并在批准时重新校验文件内容，防止覆盖等待期间的改动。[LangGraph 持久化](https://docs.langchain.com/oss/python/langgraph/persistence) · [OpenCode 权限规则](https://opencode.ai/docs/permissions/#actions)
 
-下表中的轮数、条数和字符上限是 KestrelFrame 的工程默认值。现有实验验证了输入体积与恢复行为，不同阈值下的历史信息保留与回答质量还有待比较。
+下表中的轮数、条数和字符上限是 KestrelFrame 的工程默认值。规划按近期原文的体积判断是否需要目录。若上次批准后只新增了一条关联该版本的实验结果，并且旧引用与新结果都能直接放入预算，优先用这组原文生成更新。[四种档案规模的实模对照](experiments/README.md#003--按需读取策略校准)
 
 #### 验证结果
 
