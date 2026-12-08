@@ -81,7 +81,7 @@
         @"<meta charset='utf-8'><style>"
         "body{font:16px -apple-system,sans-serif;background:#fafaf7;color:#222825;display:grid;place-items:center;height:100vh;margin:0}"
         "main{max-width:420px;padding:26px}p{line-height:1.7;color:#606b64}</style>"
-        "<main><h1>KestrelFrame</h1><p>打开一个本地项目目录开始聊天。连接 DeepSeek 后，Agent 可以读取工作区、制定计划并提出文件变更。</p></main>"
+        "<main><h1>KestrelFrame</h1><p>打开一个工作区，记录你的经历和反馈。连接 DeepSeek 后，可以从档案生成本周的副业实验。</p></main>"
         baseURL:nil];
 }
 
@@ -96,7 +96,7 @@
             if (self.workspace || self.endpoint) return;
             if ([(NSHTTPURLResponse *)response statusCode] == 200 && [payload isKindOfClass:NSDictionary.class]
                 && [payload[@"application"] isEqual:@"kestrelframe"] && [payload[@"model"] isKindOfClass:NSString.class] && [payload[@"sessions"] isKindOfClass:NSArray.class]) {
-                [self loadAddress:address label:payload[@"workspace"] ?: @"演示工作区"];
+                [self loadAddress:address label:payload[@"workspace"] ?: @"本地工作区"];
             } else {
                 self.status.stringValue = @"请选择工作区";
             }
@@ -120,7 +120,7 @@
 - (void)configureModel:(id)sender {
     NSAlert *alert = [NSAlert new];
     alert.messageText = @"连接 DeepSeek";
-    alert.informativeText = @"API Key 仅在本次客户端运行中使用。留空可使用离线演示。";
+    alert.informativeText = @"API Key 仅在本次客户端运行中使用。你也可以直接打开工作区记录经历和反馈。";
     NSSecureTextField *field = [[NSSecureTextField alloc] initWithFrame:NSMakeRect(0, 0, 320, 24)];
     field.stringValue = self.apiKey;
     alert.accessoryView = field;
@@ -166,9 +166,7 @@
     NSTask *process = [NSTask new];
     NSPipe *pipe = [NSPipe pipe];
     process.executableURL = [NSURL fileURLWithPath:node];
-    NSMutableArray *arguments = [@[[entry path], @"--root", workspace.path, @"--port", @"0"] mutableCopy];
-    if (self.apiKey.length == 0) [arguments addObject:@"--demo"];
-    process.arguments = arguments;
+    process.arguments = @[[entry path], @"--root", workspace.path, @"--port", @"0"];
     NSMutableDictionary *environment = [NSProcessInfo.processInfo.environment mutableCopy];
     [environment removeObjectsForKeys:@[@"HARNESS_BASE_URL", @"HARNESS_API_KEY", @"HARNESS_MODEL"]];
     environment[@"DEEPSEEK_API_KEY"] = self.apiKey;

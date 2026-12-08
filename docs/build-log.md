@@ -107,6 +107,10 @@ Use case: illustration-story. Create a premium square landscape illustration ass
 
 Chrome 复测中，模型等待期间主动停止服务，重启后点击一次即可续跑原会话，另一个账号仍能独立运行。用另一个浏览器会话重置密码，旧工作台自行返回登录。自动化回归覆盖活跃进程保护、强制终止后的续跑和旧版空锁迁移。
 
+## 新工作区的首次体验
+
+Web 和 macOS 工作台打开空白档案，允许先记自己的经历。配置模型后可以开始访谈或生成实验。中英文 README 改用实际空白工作台的截图，并把 Harness 的原文引用、人工审批和中断恢复放到开头。回归测试验证注册后的档案、对话和路线为空，第一条记录来自用户输入。
+
 ## English summary
 
 KestrelFrame began as a local agent harness with durable sessions, tool adapters, read-only delegation, and reviewed file edits. A desktop prototype made it possible to test the whole workflow with a real model. The project then centered on side hustles: record experiences, form evidence-backed strength hypotheses, run one small experiment, and bring the result back into the journal.

@@ -4,13 +4,15 @@
 
 [简体中文](README.zh-CN.md) · [Harness design and evaluation](#long-context-and-recovery) · [Build log](docs/build-log.md#english-summary) · [MIT License](LICENSE)
 
-[**Download for macOS (v0.8.1)**](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-macOS-arm64.zip) · [Try the offline HTML demo](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-Activity-Mock.html) · [Release notes](https://github.com/jakelihua/kestrelframe/releases/tag/v0.8.1)
+[**Run from source**](#run-it) · [Self-hosted accounts](#self-hosted-accounts) · [Reproduce the experiments](experiments/README.md)
 
-![Redesigned KestrelFrame route with fictional data](docs/route-preview.jpg)
+![The Explore screen in a fresh KestrelFrame workspace](docs/workspace-start.jpg)
 
 Good side-hustle ideas rarely arrive as a complete business plan. They show up as the task people keep asking you to do, a workaround you built one evening, a skill you use without thinking, or a small test that taught you what customers actually care about. KestrelFrame helps you capture those signals, spot patterns across them, and turn a promising direction into something you can test this week.
 
 KestrelFrame is an open-source desktop side-hustle copilot backed by a local agent runtime. It keeps a workspace journal, drafts an evidence-linked strengths profile, and proposes a living action plan that you can review and update as new results come in.
+
+The harness lets you trace advice to its source, review changes before they reach the workspace, and resume from saved progress after a model or server interruption. The repository includes reproducible context measurements, planning experiments, and recovery tests. [Harness evaluation](#verification)
 
 ## What makes it different
 
@@ -46,9 +48,7 @@ flowchart LR
 
 ### macOS desktop
 
-On Apple Silicon with macOS 13 or later, download the ZIP, extract it, and open KestrelFrame. The app requires Node.js 22+. You can open the standalone HTML demo in a browser. It uses fictional data and resets on reload. [Download the macOS ZIP](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-macOS-arm64.zip) · [Download the offline demo](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-Activity-Mock.html)
-
-To build from source, also install the macOS Command Line Tools.
+Build the current desktop app on Apple Silicon with macOS 13 or later. It requires Node.js 22+ and the macOS Command Line Tools.
 
 ```sh
 git clone https://github.com/jakelihua/kestrelframe.git
@@ -65,7 +65,7 @@ Choose **打开工作区** to open a dedicated folder for your venture. Use **�
 node src/web.js --root /path/to/your/venture
 ```
 
-Open [127.0.0.1:4173](http://127.0.0.1:4173). Set `DEEPSEEK_API_KEY` in the environment before starting to enable strategy generation. The default DeepSeek model is `deepseek-flash`. A tool-capable compatible endpoint can use `HARNESS_BASE_URL`, `HARNESS_MODEL`, and, if required, `HARNESS_API_KEY`. With no provider configured, you can still record entries and use the scripted chat demo. For a quick local trial, launch against a temporary directory with `node src/web.js --root "$(mktemp -d)" --demo`.
+Set `DEEPSEEK_API_KEY` in the environment before starting to enable strategy generation. The default DeepSeek model is `deepseek-flash`. A tool-capable compatible endpoint can use `HARNESS_BASE_URL`, `HARNESS_MODEL`, and, if required, `HARNESS_API_KEY`. A new workspace starts empty and lets you save your first experience immediately. Configure a model to use chat and generate a plan. [Open the local workspace](http://127.0.0.1:4173)
 
 ### Self-hosted accounts
 
@@ -132,8 +132,8 @@ The [experiment log](experiments/README.md) records the paired test protocol and
 ## The side-hustle workspace
 
 - **Explore.** Start with one concrete example. Save a selected message as an experience, idea, feedback, or reflection, then use that record to draft an experiment. The journal remains available while the model works.
-- **Act and review.** See today's action, this week's test, and the latest result. Review aligns the current and proposed goals, actions, signals, and thresholds alongside the supporting record. Approval writes the proposed plan. [Review screenshot](docs/review-preview.jpg)
-- **Check the evidence.** References open beside the analysis on wide screens and inside a dialog on narrow screens. Search the journal by text or `#ID`, filter by record type, and see the action and observed outcome separately. [Analysis screenshot](docs/analysis-preview.jpg)
+- **Act and review.** See today's action, this week's test, and the latest result. Review aligns the current and proposed goals, actions, signals, and thresholds alongside the supporting record. Approval writes the proposed plan.
+- **Check the evidence.** References open beside the analysis on wide screens and inside a dialog on narrow screens. Search the journal by text or `#ID`, filter by record type, and see the action and observed outcome separately.
 
 The **Activity Chart** shows the latest experiment result first and marks dates with experiment results. Select a day to see what happened and expand its other notes. Saving a result selects its date automatically. Earlier UI explorations drew on [Shadcn Admin](https://shadcn-admin.netlify.app/).
 

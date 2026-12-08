@@ -171,10 +171,9 @@ function setCurrent(session) {
 async function refresh() {
   const data = await api();
   sessions = data.sessions.sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
-  modelConnected = data.model !== '离线演示';
+  modelConnected = data.modelConfigured ?? (Boolean(data.model) && data.model !== '离线演示');
   byId('model').textContent = data.model;
-  byId('model').dataset.mode = data.model === '离线演示' ? 'demo' : 'live';
-  byId('workspace-name').textContent = data.workspace || '演示工作区';
+  byId('workspace-name').textContent = data.workspace || '本地工作区';
 }
 
 function showError(text = '') {
@@ -351,9 +350,11 @@ function coachWelcome() {
   const mark = element('span', 'brand-mark welcome-mark');
   mark.setAttribute('aria-hidden', 'true');
   mark.append(element('i'));
-  const title = element('h2', '', '最近有哪件事，');
-  title.append(element('br'), '别人反复找你帮忙？');
-  section.append(mark, title, element('p', '', '讲一件做过的小事，找一个本周能验证的副业实验。'));
+  const title = element('h2', '', modelConnected ? '最近有哪件事，' : '先记下一段真实经历');
+  if (modelConnected) title.append(element('br'), '别人反复找你帮忙？');
+  section.append(mark, title, element('p', '', modelConnected
+    ? '讲一件做过的小事，找一个本周能验证的副业实验。'
+    : '当时谁来找你，你做了什么，后来发生了什么？'));
   return section;
 }
 
@@ -366,7 +367,6 @@ function workspaceWelcome() {
   for (const [icon, label, description, draft] of [
     ['▤', '阅读项目', '定位入口与关键文件', '查看项目目录，定位入口和关键文件，给我一份简短的项目导览。'],
     ['✓', '制定计划', '拆解任务与验证步骤', '先问清我的目标，再帮我拆成可以逐步验证的小任务。'],
-    ['±', '拟一项改动', '预览变更并审批文件', '请提出一个 hello-kestrelframe.md 文件，简要介绍 KestrelFrame，提交给我审批。'],
   ]) {
     const card = button('', 'suggestion', () => {
       prompt.value = draft;
@@ -378,7 +378,8 @@ function workspaceWelcome() {
     suggestions.append(card);
   }
   section.append(mark, element('h2', '', '今天要构建什么？'),
-    element('p', '', '梳理代码、制定计划，或者交给 Agent 一项具体任务。'), suggestions);
+    element('p', '', '梳理代码、制定计划，或者交给 Agent 一项具体任务。'));
+  if (modelConnected) section.append(suggestions);
   return section;
 }
 
@@ -524,12 +525,14 @@ function approval(pending) {
     card.append(diff);
   } else card.append(files);
   if (pending.decision) {
-    card.append(button('继续处理已记录的审批', 'primary', retry));
+    const resume = button('继续处理已记录的审批', 'primary', retry);
+    resume.disabled = !modelConnected;
+    card.append(resume);
     return card;
   }
   const actions = element('div', isStrategy ? 'actions review-actions' : 'actions');
   for (const [decision, label] of [['reject', firstPlan ? '暂不采用' : isStrategy ? '暂不更新' : '拒绝'], ['approve', firstPlan ? '采用实验' : isStrategy ? '确认更新' : '批准写入']]) {
-    actions.append(button(label, decision === 'approve' ? 'primary' : 'secondary', () => perform(async () => {
+    const control = button(label, decision === 'approve' ? 'primary' : 'secondary', () => perform(async () => {
       const session = await api('/' + current.id + '/decision', { approvalId: pending.id, decision });
       setCurrent(session);
       if (session.mode === 'strategy' && session.status === 'completed'
@@ -538,7 +541,9 @@ function approval(pending) {
         page = 'experiment';
         routePanel = 'steps';
       }
-    })));
+    }));
+    control.disabled = !modelConnected;
+    actions.append(control);
   }
   card.append(actions);
   return card;
@@ -737,6 +742,7 @@ function quickCapture() {
       recordFilter = 'all';
       recordSearch = '';
       recordHighlight = saved.id;
+      page = 'journal';
       render();
       if (update && modelConnected) perform(() => generateStrategy(saved.id));
       else byId('record-' + saved.id)?.focus();
@@ -751,17 +757,20 @@ function quickCapture() {
   return add;
 }
 
+function openJournalCapture(type) {
+  if (type && !note.text) note.type = type;
+  byId('journal-form-host').replaceChildren(quickCapture());
+  journalDialog.showModal();
+  byId('entry-text').focus();
+}
+
 function renderJournal() {
   const searchFocused = document.activeElement?.id === 'record-search';
   const header = element('header', 'page-header');
   const copy = element('div');
   copy.append(element('h2', '', '所有记录'),
     element('p', 'subhead', dossier.entries.length + ' 条 · 经历、反馈和实验结果'));
-  header.append(copy, button('记一条', 'primary', () => {
-    byId('journal-form-host').replaceChildren(quickCapture());
-    journalDialog.showModal();
-    byId('entry-text').focus();
-  }));
+  header.append(copy, button('记一条', 'primary', () => openJournalCapture()));
   portfolio.replaceChildren(header, recordCard());
   if (searchFocused) byId('record-search')?.focus({ preventScroll: true });
 }
@@ -1145,8 +1154,9 @@ function renderPortfolio() {
     const empty = element('section', 'route-empty');
     empty.append(element('h2', '', '从一件做过的事开始'), element('p', 'subhead', dossier.entries.length
       ? '用档案里的经历生成一个本周能完成的小实验。'
-      : '聊一段真实经历，找到可以验证的副业方向。'));
-    empty.append(dossier.entries.length ? routeUpdate(null) : button('聊一个例子', 'primary', () => beginChat('coach')));
+      : '记下一段做过的事，为你的第一个副业实验留一条依据。'));
+    if (dossier.entries.length) empty.append(routeUpdate(null));
+    else empty.append(button('记录经历', 'primary', () => openJournalCapture('experience')));
     if (dossier.entries.length && !modelConnected) empty.append(element('p', 'muted', '连接模型后即可生成实验。'));
     portfolio.replaceChildren(empty);
     return;
@@ -1320,7 +1330,7 @@ function render(scrollToEnd = false) {
   if (inputArea.parentElement !== composerDock) composerDock.append(inputArea);
   portfolio.hidden = isChat;
   feed.hidden = !isChat;
-  inputArea.hidden = !isChat || Boolean(current?.pending);
+  inputArea.hidden = !isChat || !modelConnected || Boolean(current?.pending);
   if (!isChat) {
     byId('capture-status').hidden = true;
     if (page === 'journal') renderJournal();
@@ -1331,15 +1341,12 @@ function render(scrollToEnd = false) {
   feed.replaceChildren();
   if (isWelcome) {
     const welcome = chatMode === 'coach' ? coachWelcome() : workspaceWelcome();
-    welcome.append(inputArea);
+    if (modelConnected) welcome.append(inputArea);
     if (chatMode === 'coach') {
-      const footer = element('div', 'welcome-example');
-      footer.append(button('先看看示例', 'text-button', () => {
-        if (!prompt.value.trim()) {
-          prompt.value = '同事常找我帮忙整理新人资料。最近我把一份很长的说明改成一页使用指南，一位同事后来也用它给新人做了介绍。';
-        }
-        prompt.focus();
-      }), element('span', 'composer-shortcut', 'Enter 发送'));
+      const footer = element('div', 'welcome-actions');
+      footer.append(button(modelConnected ? '直接存入档案' : '记录经历',
+        modelConnected ? 'text-button' : 'primary', () => openJournalCapture('experience')));
+      if (modelConnected) footer.append(element('span', 'composer-shortcut', 'Enter 发送'));
       welcome.append(footer);
     }
     feed.append(welcome);
@@ -1389,7 +1396,9 @@ function render(scrollToEnd = false) {
       outcome.append(button('刷新状态', 'secondary', () => perform(async () => setCurrent(await api('/' + current.id)))));
     }
     const actions = element('div', 'outcome-actions');
-    actions.append(button('继续原任务', current.status === 'model_error' ? 'primary' : 'secondary', retry));
+    const resume = button('继续原任务', current.status === 'model_error' ? 'primary' : 'secondary', retry);
+    resume.disabled = !modelConnected;
+    actions.append(resume);
     if (current.status === 'model_error') {
       actions.append(button(planSaved ? '查看已保存的规划' : '查看副业档案', 'secondary',
         () => openDocument(planSaved ? 'experiment' : 'journal')));
@@ -1403,7 +1412,11 @@ function render(scrollToEnd = false) {
     feed.append(outcome);
   }
 
-  prompt.disabled = busy || Boolean(current && current.status !== 'completed');
+  if (!modelConnected) {
+    const notice = element('p', 'model-notice', '未配置模型。配置 DeepSeek 或兼容模型后，即可开始对话和生成规划。');
+    (isWelcome ? feed.firstElementChild : feed).append(notice);
+  }
+  prompt.disabled = busy || !modelConnected || Boolean(current && current.status !== 'completed');
   byId('send').disabled = prompt.disabled;
   if (scrollToEnd && !isWelcome) requestAnimationFrame(() => {
     const scroll = byId('scroll');
@@ -1531,7 +1544,7 @@ prompt.addEventListener('keydown', (event) => {
 byId('composer').addEventListener('submit', (event) => {
   event.preventDefault();
   const draft = prompt.value.trim();
-  if (!draft || busy) return;
+  if (!draft || busy || !modelConnected) return;
   prompt.value = '';
   perform(async () => {
     const path = current ? '/' + current.id + '/resume' : '';

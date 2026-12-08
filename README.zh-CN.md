@@ -4,13 +4,15 @@
 
 [English](README.md) · [Harness 设计与验证](#长上下文与任务恢复) · [制作日志](docs/build-log.md) · [MIT 许可证](LICENSE)
 
-[**下载 macOS 客户端（v0.8.1）**](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-macOS-arm64.zip) · [体验离线 HTML 演示](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-Activity-Mock.html) · [版本说明](https://github.com/jakelihua/kestrelframe/releases/tag/v0.8.1)
+[**从源码运行**](#本地运行) · [开启自托管账号模式](#自托管账号模式) · [复现实验](experiments/README.md)
 
-![KestrelFrame 新版副业路线，使用虚构数据](docs/route-preview.jpg)
+![KestrelFrame 新工作区的探索界面](docs/workspace-start.jpg)
 
 你可能还没想清楚做什么副业，但手里往往已经有线索。比如别人总来找你解决同一类问题，你随手做的模板被反复转发，或者某次很小的尝试，让你看见了真实需求。KestrelFrame 帮你把这些容易被忽略的线索留住，从中找出可迁移的能力，再把一个方向拆成这周就能做的验证。
 
 KestrelFrame 是一个开源副业助手。它用本地档案积累你的点子、经验、反馈和复盘，从有编号的记录里提炼优势画像，再生成一份可以审批、更新和回看的行动规划。
+
+它的 Harness 让你能从建议追到原文，写入工作区之前审阅差异，模型或服务中断后从保存的进度继续。仓库提供了上下文体积对照、规划评测和恢复回归。 [Harness 验证结果](#验证结果)
 
 ## 它能帮你做什么
 
@@ -36,9 +38,7 @@ KestrelFrame 是一个开源副业助手。它用本地档案积累你的点子�
 
 ### macOS 客户端
 
-Apple Silicon Mac（macOS 13+）可直接下载 ZIP，解压后打开 KestrelFrame。客户端需要 Node.js 22+。离线 HTML 演示可直接用浏览器打开，使用虚构数据，刷新后重置。[下载 macOS ZIP](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-macOS-arm64.zip) · [下载离线演示](https://github.com/jakelihua/kestrelframe/releases/download/v0.8.1/KestrelFrame-v0.8.1-Activity-Mock.html)
-
-如果要从源码构建，另需 macOS Command Line Tools。
+当前版本可在 Apple Silicon Mac（macOS 13+）上从源码构建。需要 Node.js 22+ 和 macOS Command Line Tools。
 
 ```sh
 git clone https://github.com/jakelihua/kestrelframe.git
@@ -55,7 +55,7 @@ open "$PWD/KestrelFrame.app"
 node src/web.js --root /path/to/your/venture
 ```
 
-打开 [127.0.0.1:4173](http://127.0.0.1:4173)。在启动前设置 `DEEPSEEK_API_KEY`，默认接入 `deepseek-flash`。兼容服务可用 `HARNESS_BASE_URL`、`HARNESS_MODEL` 和服务所需的 `HARNESS_API_KEY` 配置。没有配置模型时，可以记档案，也可以体验固定流程的演示对话。想在空目录里试，可以用 `node src/web.js --root "$(mktemp -d)" --demo`。
+在启动前设置 `DEEPSEEK_API_KEY`，默认接入 `deepseek-flash`。兼容服务可用 `HARNESS_BASE_URL`、`HARNESS_MODEL` 和服务所需的 `HARNESS_API_KEY` 配置。新工作区从空白开始，可以直接保存第一条经历。配置模型后即可对话和生成规划。 [打开本机工作台](http://127.0.0.1:4173)
 
 ### 自托管账号模式
 
@@ -122,8 +122,8 @@ KestrelFrame 用研究决定该验证什么。产品要验证的问题是，一�
 ## 副业工作台
 
 - **开始探索。** 从一个具体例子聊起。选中发言可保存为经历、点子、反馈或复盘，然后用该记录生成实验。等待模型时仍可翻看档案。
-- **执行与审批。** 行动路线突出今天先做、本周要验证的事和最近结果。审批逐项对齐新旧实验的目标、动作、观察信号和继续条件，把复盘原文放在一旁。确认后才写入新版规划。[审批页实拍](docs/review-preview.jpg)
-- **核对证据。** 宽屏点编号就能在分析旁核对原文，窄屏关闭弹窗后回到原引用。档案支持按正文或 `#编号` 搜索，按类别筛选，分别回看实际做的事和观察到的结果。[方向分析实拍](docs/analysis-preview.jpg)
+- **执行与审批。** 行动路线突出今天先做、本周要验证的事和最近结果。审批逐项对齐新旧实验的目标、动作、观察信号和继续条件，把复盘原文放在一旁。确认后才写入新版规划。
+- **核对证据。** 宽屏点编号就能在分析旁核对原文，窄屏关闭弹窗后回到原引用。档案支持按正文或 `#编号` 搜索，按类别筛选，分别回看实际做的事和观察到的结果。
 
 「记录图」先显示最近一次实验结果，并标出记录实验结果的日期。选中某天就能看当天发生了什么，其他经历可以按需展开。保存新的实验结果后，记录图会自动选中对应日期。早期工作台设计参考了 [Shadcn Admin](https://shadcn-admin.netlify.app/)。
 

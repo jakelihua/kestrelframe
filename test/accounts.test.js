@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { openAccounts } from '../src/accounts.js';
 
 const password = 'a disposable test phrase';
+const noModel = { DEEPSEEK_API_KEY: '', HARNESS_BASE_URL: '', HARNESS_API_KEY: '', HARNESS_MODEL: '' };
 const accountTests = {
   timeout: 20_000,
   skip: await import('node:sqlite').then(() => false, () => 'requires node:sqlite'),
@@ -18,7 +19,7 @@ const accountTests = {
 async function serverFor(t, directory, options = [], env = {}) {
   const child = spawn(process.execPath, [
     fileURLToPath(new URL('../src/web.js', import.meta.url)), '--accounts', directory, '--port', '0', ...options,
-  ], { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  ], { env: { ...process.env, ...noModel, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   t.after(async () => {
     if (child.exitCode !== null) return;
     const exited = once(child, 'exit');
@@ -167,7 +168,7 @@ test('邀请模式核对同源、HTTPS Cookie 及一次性邀请码，重置密�
   const directory = await mkdtemp(join(tmpdir(), 'kestrelframe-invite-'));
   const host = 'beta.example.test';
   const origin = 'https://' + host;
-  const url = await serverFor(t, directory, ['--demo', '--invite-only', '--public-origin', origin]);
+  const url = await serverFor(t, directory, ['--invite-only', '--public-origin', origin]);
   const admin = await openAccounts(directory);
   t.after(async () => {
     admin.close();
@@ -217,4 +218,24 @@ test('邀请模式核对同源、HTTPS Cookie 及一次性邀请码，重置密�
   assert.equal((await send('/api/account', { cookie: oldCookie })).body.account, null);
   assert.equal((await send('/api/account', { cookie: newCookie })).body.account.id, original.id);
   await send('/api/account/login', { data: { username: name, password }, expected: 401 });
+});
+
+test('新账号从空白工作区开始，未配置模型时只保存用户录入的记录', accountTests, async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'kestrelframe-empty-'));
+  const url = await serverFor(t, directory);
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const account = client(url);
+  await account.auth('register', { username: 'empty-workspace', password });
+  const sessions = await account.send('/api/sessions');
+  assert.equal(sessions.modelConfigured, false);
+  assert.deepEqual(sessions.sessions, []);
+  assert.deepEqual(await account.send('/api/side-hustle'), { entries: [], strategy: null });
+  const text = '这是用户主动保存的第一条记录。';
+  await account.send('/api/side-hustle', { data: { type: 'experience', text }, expected: 201 });
+  await account.send('/api/sessions', { data: { mode: 'coach', prompt: text }, expected: 409 });
+  await account.send('/api/side-hustle/plan?focus=1', { data: {}, expected: 409 });
+  assert.deepEqual((await account.send('/api/sessions')).sessions, []);
+  const journal = await account.send('/api/side-hustle');
+  assert.equal(journal.strategy, null);
+  assert.deepEqual(journal.entries.map((entry) => [entry.id, entry.text]), [[1, text]]);
 });

@@ -5,11 +5,11 @@ import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { AccountError, limitAuthentication, openAccounts, readSessionCookie, sessionSeconds } from './accounts.js';
 import { createSideHustle } from './side-hustle.js';
-import { compatibleProvider, createHarness, demoProvider } from './index.js';
+import { compatibleProvider, createHarness } from './index.js';
 
 const { values } = parseArgs({
   options: {
-    root: { type: 'string' }, port: { type: 'string', default: '4173' }, demo: { type: 'boolean' },
+    root: { type: 'string' }, port: { type: 'string', default: '4173' },
     accounts: { type: 'string' }, 'invite-only': { type: 'boolean' }, 'public-origin': { type: 'string' },
   },
 });
@@ -30,23 +30,25 @@ if (publicUrl && (publicUrl.protocol !== 'https:' || publicUrl.pathname !== '/' 
 }
 const { DEEPSEEK_API_KEY, HARNESS_BASE_URL, HARNESS_API_KEY, HARNESS_MODEL } = process.env;
 
-let provider = demoProvider();
-let model = '离线演示';
-if (!values.demo && HARNESS_BASE_URL && HARNESS_MODEL) {
+let provider;
+let model = '未配置模型';
+if (HARNESS_BASE_URL && HARNESS_MODEL) {
   model = HARNESS_MODEL;
   provider = compatibleProvider({ baseUrl: HARNESS_BASE_URL, apiKey: HARNESS_API_KEY, model });
-} else if (!values.demo && DEEPSEEK_API_KEY) {
+} else if (DEEPSEEK_API_KEY) {
   model = HARNESS_MODEL || 'deepseek-flash';
   provider = compatibleProvider({
     baseUrl: 'https://api.deepseek.com', apiKey: DEEPSEEK_API_KEY, model, thinking: { type: 'disabled' },
   });
 }
 
+const requiresModel = '请先配置 DeepSeek 或兼容模型。';
+const unconfiguredProvider = { async complete() { throw new Error(requiresModel); } };
 const streams = new AsyncLocalStorage();
 async function workspace(root) {
   const [sideHustle, harness] = await Promise.all([
     createSideHustle(root),
-    createHarness({ root, provider, onCheckpoint: (session) => streams.getStore()?.(session) }),
+    createHarness({ root, provider: provider || unconfiguredProvider, onCheckpoint: (session) => streams.getStore()?.(session) }),
   ]);
   return { sideHustle, harness };
 }
@@ -198,6 +200,7 @@ async function handle(req, res) {
   const { sideHustle, harness } = account ? await workspace(await accounts.workspace(account.id)) : local;
   const mayReadRun = () => !account || Boolean(accounts.inspect(secret));
   async function run(status, action) {
+    if (!provider) return reply(res, 409, { error: requiresModel });
     if (!account) return runAction(req, res, status, action, mayReadRun);
     if (activeRuns.has(account.id)) return reply(res, 409, { error: '该账号有任务正在运行，请稍后再试。' });
     activeRuns.add(account.id);
@@ -209,7 +212,7 @@ async function handle(req, res) {
   }
   if (req.method === 'GET' && path === '/api/sessions') {
     return reply(res, 200, {
-      application: 'kestrelframe', sessions: await harness.listSessions(), model,
+      application: 'kestrelframe', sessions: await harness.listSessions(), model, modelConfigured: Boolean(provider),
       workspace: account?.name || basename(resolve(localRoot)) || '/',
     });
   }
@@ -235,7 +238,7 @@ async function handle(req, res) {
     return reply(res, 201, await sideHustle.recordResult(await body(req)));
   }
   if (req.method === 'POST' && path === '/api/side-hustle/plan') {
-    if (model === '离线演示') return reply(res, 409, { error: '连接模型后即可生成个性化规划。' });
+    if (!provider) return reply(res, 409, { error: requiresModel });
     const focus = url.searchParams.get('focus');
     if (focus !== null && !/^[1-9]\d*$/.test(focus)) throw new Error('请选择有效的档案编号。');
     const { prompt, ...options } = await sideHustle.prompt(focus === null ? {} : { focusId: Number(focus) });
