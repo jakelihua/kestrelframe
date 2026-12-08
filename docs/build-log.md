@@ -119,6 +119,12 @@ Web 和 macOS 工作台打开空白档案，允许先记自己的经历。配置
 
 在 20 条合成档案上做了一次 DeepSeek V4 Pro 联调。先注入无效引用并模拟中断，随后从同一会话恢复。模型按需读到第 18 条原文，提交的 4 个引用均有本轮原文，审批前文件不存在，确认后落盘正文与草案一致。
 
+## 给本周实验加上可审核的预算
+
+一次试用发现同一草案既承诺零元，又说预算未知。副业路线增加了每周时间和现金上限，已保存的设置优先于档案里的明确表述。模型提交结构化预算，后端检查金额与工时，再生成审批页的数据。草案等待审批期间改了上限，需要重新生成。
+
+独立验收进一步发现，正文可通过拆分工时、分笔支出、费用条目和第 1 周表格写出与摘要冲突的动作。回归测试覆盖这些写法、明确天数的每日投入，以及避免把客户自行支出算到用户头上。隐性成本和未覆盖的表述仍需人工审核。 [预算回归测试](../test/budget.test.js)
+
 ## English summary
 
 KestrelFrame began as a local agent harness with durable sessions, tool adapters, read-only delegation, and reviewed file edits. A desktop prototype made it possible to test the whole workflow with a real model. The project then centered on side hustles: record experiences, form evidence-backed strength hypotheses, run one small experiment, and bring the result back into the journal.
@@ -140,3 +146,5 @@ The first research-informed paired pilot improved concrete start cues and weekly
 The eight-screen design brought the analysis and its original evidence into one wide-screen view, added text and ID search to the journal, and placed the latest feedback alongside the approval comparison. A simulated teacher completed the first-plan workflow with DeepSeek. A separate HTTP 503 drill verified that the same run could resume and reach approval.
 
 Self-hosted instances now support self-service accounts with a separate workspace for each user. The two-account regression checks journal, prompt, session, result, and approval isolation. A live browser walkthrough verified signup, DeepSeek planning, approval, account switching, and local-mode access.
+
+The strategy workspace now accepts weekly time and cash caps. The harness checks structured estimates and common explicit costs before review. Independent acceptance tests found discrepancies in split spending, cumulative minutes, and first-week table entries. Those cases are covered by the regression suite. [Budget regression tests](../test/budget.test.js)

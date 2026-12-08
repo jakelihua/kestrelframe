@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { parseBudget, proposalBudgetSchema, withProposalBudget } from './budget.js';
 import { evidenceCatalogLimit, inlineEvidenceLimit, originalRecordIds, referenceIds, strategyMarker, strategyPath } from './side-hustle.js';
 import { atomicWrite, createStore, workspaceWriteLock } from './store.js';
 import { builtInTools, invoke, toolDefinitions, toolResult } from './tools.js';
@@ -191,15 +192,21 @@ export async function createHarness({ root = process.cwd(), provider, tools = {}
     const revision = turn.strategyRevision;
     const inline = turn.inlineEvidenceIds ?? originalRecordIds(turn.messages[0].content, revision);
     const catalog = new Set(turn.evidenceIds);
+    const limits = turn.limits;
+    const hasLimits = limits && Object.keys(limits).length > 0;
     return {
       update_plan: builtIn.update_plan,
       ...(turn.evidenceIds?.length && { read_evidence: evidenceReader(turn) }),
       propose_file: {
         ...builtIn.propose_file,
+        ...(hasLimits && { parameters: proposalBudgetSchema(builtIn.propose_file.parameters, limits) }),
         description: 'Submit the complete side-hustle strategy in ' + strategyPath + ' for review.',
-        async run({ path, content }) {
+        async run({ path, content, budget }) {
           if (path !== strategyPath || typeof content !== 'string' || !content.trim()) {
             throw new Error('只允许提交 ' + strategyPath + ' 的非空规划内容。');
+          }
+          if (turn.confirmedLimits && !(await limitsCurrent(turn))) {
+            throw new Error('投入上限已变化，请按当前上限重新生成规划。');
           }
           const available = new Set([...(inline ?? []), ...loadedEvidence(turn).map(({ data }) => data.id)]);
           const unsupported = [...new Set(referenceIds(content))]
@@ -208,8 +215,9 @@ export async function createHarness({ root = process.cwd(), provider, tools = {}
             throw new Error('请读取目录中的原文，或修订依据不足的陈述并移除未核对的引用：'
               + unsupported.map((id) => '#' + id).join('、'));
           }
+          const draft = content.replace(strategyMarker, '').trim();
           const document = '<!-- kestrelframe-journal:' + revision + ' -->\n'
-            + content.replace(strategyMarker, '').trim() + '\n';
+            + (hasLimits ? withProposalBudget(draft, budget, limits) : draft) + '\n';
           const proposal = await workspace.propose(path, document);
           if (Number(strategyMarker.exec(proposal.before || '')?.[1]) > revision) {
             throw new Error('已有基于更新记录的规划，请刷新后重新生成。');
@@ -218,6 +226,10 @@ export async function createHarness({ root = process.cwd(), provider, tools = {}
         },
       },
     };
+  }
+
+  async function limitsCurrent(turn) {
+    return JSON.stringify(parseBudget(await store.loadPlanLimits())) === JSON.stringify(turn.confirmedLimits);
   }
 
   async function drive(session) {
@@ -284,12 +296,14 @@ export async function createHarness({ root = process.cwd(), provider, tools = {}
     }
   }
 
-  async function startTurn(session, prompt, { label, strategyRevision, evidenceIds, inlineEvidenceIds } = {}) {
+  async function startTurn(session, prompt, { label, strategyRevision, evidenceIds, inlineEvidenceIds, limits, confirmedLimits } = {}) {
     if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 16_000) throw new Error('任务需为 1–16000 字符的文本。');
     session.turns.push({
       ...(label && { label }),
       ...(strategyRevision && {
         strategyRevision, inlineEvidenceIds: inlineEvidenceIds ?? originalRecordIds(prompt, strategyRevision) ?? [],
+        ...(limits !== undefined && { limits: parseBudget(limits) }),
+        ...(confirmedLimits !== undefined && { confirmedLimits: parseBudget(confirmedLimits) }),
       }),
       ...(evidenceIds?.length && { evidenceIds }), messages: [{ role: 'user', content: prompt }], queue: [], steps: 0, limit: maxSteps,
     });
@@ -299,7 +313,8 @@ export async function createHarness({ root = process.cwd(), provider, tools = {}
 
   async function applyApproval(session) {
     const pending = session.pending;
-    const call = session.turns.at(-1).queue[0];
+    const turn = session.turns.at(-1);
+    const call = turn.queue[0];
     let result;
     if (pending.decision === 'reject') {
       result = { ok: false, error: '用户拒绝了变更。' };
@@ -309,6 +324,9 @@ export async function createHarness({ root = process.cwd(), provider, tools = {}
           const current = await workspace.snapshot(pending.path);
           if (current.hash === pending.afterHash) return { ok: true, data: { path: pending.path, status: 'written' } };
           if (current.hash !== pending.beforeHash) throw new Error('文件已变化，请重新生成变更建议。');
+          if (turn.confirmedLimits && !(await limitsCurrent(turn))) {
+            throw new Error('投入上限已变化，请按当前上限重新生成规划。');
+          }
           await atomicWrite(current.file, pending.after, { mode: current.mode ?? 0o644, create: current.hash === null });
           return { ok: true, data: { path: pending.path, status: 'written' } };
         } catch (error) {
@@ -317,7 +335,10 @@ export async function createHarness({ root = process.cwd(), provider, tools = {}
       });
     }
     settle(session, call, result);
-    record(session, 'approval.resolved', { id: pending.id, decision: pending.decision, path: pending.path, ok: result.ok });
+    record(session, 'approval.resolved', {
+      id: pending.id, decision: pending.decision, path: pending.path, ok: result.ok,
+      ...(pending.decision === 'approve' && !result.ok && { error: result.error }),
+    });
     delete session.pending;
     session.status = 'running';
     await persist(session);

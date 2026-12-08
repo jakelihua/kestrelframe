@@ -155,13 +155,22 @@ test('自助账号的对话、证据、审批、续跑和结果只落在自己�
   await bob.send('/api/side-hustle/plan?focus=1', { data: {}, expected: 201 });
   assert.match(prompts.at(-1), /BOB_PRIVATE/);
   assert.doesNotMatch(prompts.at(-1), /ALICE_PRIVATE/);
+  const aLimits = { weeklyMinutes: 40, cashCents: 0 };
+  const bLimits = { weeklyMinutes: 90, cashCents: 1250 };
+  await bob.send('/api/side-hustle/limits', { data: aLimits, workspace: a.id, expected: 409 });
+  assert.deepEqual(await alice.send('/api/side-hustle/limits', { data: aLimits }), aLimits);
+  assert.equal((await bob.send('/api/side-hustle')).limits, undefined);
+  assert.deepEqual(await bob.send('/api/side-hustle/limits', { data: bLimits }), bLimits);
+  assert.deepEqual((await alice.send('/api/side-hustle')).limits, aLimits);
 
   const revoked = alice.cookie;
   await alice.send('/api/account/logout', { data: {} });
   await alice.send('/api/side-hustle', { cookieValue: revoked, expected: 401 });
   await alice.send('/api/account/login', { data: { username: 'alice', password: 'incorrect' }, expected: 401 });
   assert.equal((await alice.auth('login', { username: 'alice', password })).id, a.id);
-  assert.equal((await alice.send('/api/side-hustle')).entries.length, 2);
+  const reopened = await alice.send('/api/side-hustle');
+  assert.equal(reopened.entries.length, 2);
+  assert.deepEqual(reopened.limits, aLimits);
 });
 
 test('邀请模式核对同源、HTTPS Cookie 及一次性邀请码，重置密码撤销已有登录', accountTests, async (t) => {

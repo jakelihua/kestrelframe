@@ -14,6 +14,7 @@ const journalDialog = byId('journal-dialog');
 const captureDialog = byId('capture-dialog');
 const resultDialog = byId('result-dialog');
 const evidenceDialog = byId('evidence-dialog');
+const limitsDialog = byId('limits-dialog');
 const categories = { idea: '点子', experience: '经历', feedback: '反馈', review: '复盘' };
 const entryDate = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', year: 'numeric' });
 const chartDate = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', timeZone: 'UTC' });
@@ -535,8 +536,10 @@ function approval(pending) {
     const control = button(label, decision === 'approve' ? 'primary' : 'secondary', () => perform(async () => {
       const session = await api('/' + current.id + '/decision', { approvalId: pending.id, decision });
       setCurrent(session);
+      const resolution = session.events.find((event) => event.type === 'approval.resolved' && event.id === pending.id);
+      if (resolution?.error) showError(resolution.error);
       if (session.mode === 'strategy' && session.status === 'completed'
-        && session.events.some((event) => event.type === 'approval.resolved' && event.id === pending.id && (event.ok || event.decision === 'reject'))) {
+        && (resolution?.ok || resolution?.decision === 'reject')) {
         await loadPortfolio();
         page = 'experiment';
         routePanel = 'steps';
@@ -1148,6 +1151,19 @@ function routeUpdate(strategy) {
   return update;
 }
 
+function editLimitsButton() {
+  const control = button('设置投入上限', 'secondary', () => {
+    const { weeklyMinutes, cashCents } = dossier.limits || {};
+    byId('weekly-minutes').value = weeklyMinutes ?? '';
+    byId('cash-budget').value = cashCents === undefined ? '' : cashCents / 100;
+    byId('limits-error').hidden = true;
+    limitsDialog.showModal();
+    byId('weekly-minutes').focus();
+  });
+  control.id = 'edit-limits';
+  return control;
+}
+
 function renderPortfolio() {
   const strategy = dossier.strategy;
   if (!strategy?.content) {
@@ -1158,6 +1174,7 @@ function renderPortfolio() {
     if (dossier.entries.length) empty.append(routeUpdate(null));
     else empty.append(button('记录经历', 'primary', () => openJournalCapture('experience')));
     if (dossier.entries.length && !modelConnected) empty.append(element('p', 'muted', '连接模型后即可生成实验。'));
+    empty.append(editLimitsButton());
     portfolio.replaceChildren(empty);
     return;
   }
@@ -1171,6 +1188,7 @@ function renderPortfolio() {
   const intro = element('header', 'route-intro');
   intro.append(element('p', 'section-label', '当前方向'), element('h2', '', direction || '我的行动路线'));
   if (source) intro.append(evidenceButton(source, '依据 #' + source.id));
+  intro.append(editLimitsButton());
   const panels = element('nav', 'route-panels');
   panels.setAttribute('aria-label', '副业路线视图');
   for (const [key, label] of [['steps', '行动路线'], ['analysis', '方向分析'], ['activity', '记录图']]) {
@@ -1465,6 +1483,31 @@ evidenceDialog.addEventListener('close', () => {
   if (evidenceDialog.open) return;
   if (evidenceOpener?.isConnected) evidenceOpener.focus({ preventScroll: true });
   evidenceOpener = undefined;
+});
+byId('cancel-limits').addEventListener('click', () => limitsDialog.close());
+byId('limits-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const save = byId('save-limits');
+  if (save.disabled) return;
+  const time = byId('weekly-minutes');
+  const cash = byId('cash-budget');
+  const error = byId('limits-error');
+  save.disabled = true;
+  error.hidden = true;
+  try {
+    dossier.limits = await request('/api/side-hustle/limits', {
+      weeklyMinutes: time.value === '' ? null : time.valueAsNumber,
+      cashCents: cash.value === '' ? null : Math.round(cash.valueAsNumber * 100),
+    });
+    limitsDialog.close();
+    renderPortfolio();
+    byId('edit-limits')?.focus();
+  } catch (failure) {
+    error.textContent = failure.message;
+    error.hidden = false;
+  } finally {
+    save.disabled = false;
+  }
 });
 byId('cancel-result').addEventListener('click', () => resultDialog.close());
 byId('no-reply').addEventListener('click', () => {

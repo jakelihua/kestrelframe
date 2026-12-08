@@ -95,6 +95,7 @@ export function createStore(root) {
   }
 
   const journal = join(directory, 'side-hustle.json');
+  const planLimits = join(directory, 'side-hustle-limits.json');
 
   return {
     async loadJournal() {
@@ -111,6 +112,21 @@ export function createStore(root) {
     async saveJournal(entries) {
       await prepare();
       await atomicWrite(journal, JSON.stringify(entries, null, 2) + '\n');
+    },
+    async loadPlanLimits() {
+      await prepare();
+      try {
+        const info = await lstat(planLimits);
+        if (!info.isFile() || info.nlink !== 1) throw new Error('投入上限必须保存在工作区内的普通文件。');
+        return JSON.parse(await readFile(planLimits, 'utf8'));
+      } catch (error) {
+        if (error.code === 'ENOENT') return {};
+        throw error;
+      }
+    },
+    async savePlanLimits(limits) {
+      await prepare();
+      await atomicWrite(planLimits, JSON.stringify(limits, null, 2) + '\n');
     },
     async list() {
       await prepare();

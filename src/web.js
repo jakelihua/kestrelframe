@@ -237,6 +237,9 @@ async function handle(req, res) {
   if (req.method === 'POST' && path === '/api/side-hustle/result') {
     return reply(res, 201, await sideHustle.recordResult(await body(req)));
   }
+  if (req.method === 'POST' && path === '/api/side-hustle/limits') {
+    return reply(res, 200, await sideHustle.setLimits(await body(req)));
+  }
   if (req.method === 'POST' && path === '/api/side-hustle/plan') {
     if (!provider) return reply(res, 409, { error: requiresModel });
     const focus = url.searchParams.get('focus');

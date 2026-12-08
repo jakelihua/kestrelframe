@@ -519,7 +519,9 @@ dialog form { display: grid; gap: 9px; }
 dialog h2 { font-size: 1.35rem; }
 dialog form > p { color: var(--soft); font-size: .89rem; line-height: 1.55; }
 dialog label { font-size: .89rem; font-weight: 650; }
-dialog textarea, dialog select { border: 1px solid var(--outline); border-radius: 8px; background: var(--paper); padding: 9px; }
+dialog textarea, dialog select, dialog input[type=number] {
+  border: 1px solid var(--outline); border-radius: 8px; background: var(--paper); padding: 9px;
+}
 dialog select { color: var(--ink); }
 dialog form .error { color: var(--danger); }
 dialog .dialog-actions, .record-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 7px; margin-top: 7px; }

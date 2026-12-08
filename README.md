@@ -40,7 +40,7 @@ flowchart LR
 
 1. **Start with one example.** Open **开始探索** and describe one recent time someone asked for your help. The coach asks one useful question at a time. Choose **存这条经历** below any message to save it on its own, or **合并存档** to combine the remaining messages. Review and edit the draft before saving.
 2. **Capture what happened.** Add an idea, a concrete example, something someone told you, or the result of an experiment. Entries have stable IDs, so you can see what a profile claim is based on.
-3. **Generate or refresh your strategy.** The agent uses recent entries and the previous approved strategy. It proposes a single file, `side-hustle-strategy.md`. You can also ask for a fresh proposal when saving an entry.
+3. **Generate or refresh your strategy.** The agent uses recent entries and the previous approved strategy. From the strategy workspace, open **设置投入上限** to set your weekly minutes and cash in CNY. Zero is a valid cap. The agent proposes a single file, `side-hustle-strategy.md`.
 4. **Review the changes.** Check the goal, first action, budget, and conditions for moving forward. The evidence row states what the observed result can establish. Expand the line-by-line diff or the full file as needed. The workspace file changes after approval.
 5. **Bring back the results.** Open **记结果** from the weekly experiment and record what you did and what the other person actually did. The result stays linked to the exact approved plan. Use **根据结果更新** to review how the next proposal responds to it. A missing reply is a signal about reach, not proof that there is no demand.
 
@@ -117,6 +117,8 @@ The turn, record, and character limits below are KestrelFrame defaults. The plan
 | **Recovery from checkpoints.** Model errors, step limits and approval gates preserve the state needed to resume. | During DeepSeek integration, consuming the pending tool queue also removed call records from conversation history. A separate queue now preserves the original calls, so the provider can match results to their IDs. Regression tests cover this pairing, resuming after a model error and resuming an approval across CLI processes. [Build log](docs/build-log.md#L11) · [Regression tests](test/harness.test.js) |
 
 Run `node experiments/check-context.js` to reproduce the offline size checks with a stub provider and synthetic data. Run `node --test` for recovery and citation coverage. The table reports JavaScript string lengths. Execution details show provider-reported token counts when available and save them with the session. On-demand reads add tool round trips, so measure total tokens, latency, and answer quality across the full run. [Reproduction script](experiments/check-context.js) · [DeepSeek context caching](https://api-docs.deepseek.com/guides/kv_cache/)
+
+**Weekly investment caps.** The planner submits estimated minutes and cash in cents as structured values when a cap is known. The harness checks the totals and common explicit amounts in the plan text, then creates the budget line shown in the review. Changing a saved cap invalidates pending drafts. Budget estimates and implicit costs still need human review. [Budget regression tests](test/budget.test.js)
 
 ## Research and product experiments
 

@@ -1,5 +1,6 @@
 import { createStore, validateSessionId, workspaceWriteLock } from './store.js';
 import { createWorkspace } from './workspace.js';
+import { budgetFromRecords, budgetPrompt, parseBudget } from './budget.js';
 
 export const strategyPath = 'side-hustle-strategy.md';
 export const strategyMarker = /^<!-- kestrelframe-journal:(\d+) -->\r?\n/;
@@ -143,7 +144,15 @@ export async function createSideHustle(root) {
 
   return {
     async inspect() {
-      return { entries: await store.loadJournal(), strategy: await strategy() };
+      const limits = parseBudget(await store.loadPlanLimits());
+      return { entries: await store.loadJournal(), strategy: await strategy(), ...(Object.keys(limits).length && { limits }) };
+    },
+    async setLimits(value) {
+      const limits = parseBudget(value);
+      return store.withLock(workspaceWriteLock, async () => {
+        await store.savePlanLimits(limits);
+        return limits;
+      });
     },
     async add({ type, text, source }) {
       if (!Object.hasOwn(categories, type) || typeof text !== 'string' || !text.trim() || text.length > 2400) {
@@ -175,6 +184,8 @@ export async function createSideHustle(root) {
       const current = await strategy();
       const previous = current?.content?.slice(0, 4600) || '暂无';
       const { records, catalog } = selectPlanningRecords(entries, previous, current, brief, focusId);
+      const confirmedLimits = parseBudget(await store.loadPlanLimits());
+      const limits = parseBudget({ ...budgetFromRecords(entries), ...confirmedLimits });
       const includesExperiment = records.some(({ experiment }) => experiment);
       const revision = entries.at(-1).id;
       const label = '更新副业画像与行动规划 · 记录 #' + revision;
@@ -194,7 +205,8 @@ export async function createSideHustle(root) {
         '优先给出可以立即行动的内容。整份规划尽量控制在 1500 个汉字以内，用短段落和条目，7 天实验的总工时不能超过用户给出的每周上限，不得倍增该上限。',
         '只需用 propose_file 提交一个文件 ' + strategyPath + '。第一行必须精确为 <!-- kestrelframe-journal:' + revision + ' -->。',
         '随后用 Markdown 写：## 优势画像、## 方向排序、## 7 天验证、## 30 天路线、## 下一次复盘。不要修改其它文件。',
-        '方向排序用编号；7 天验证明确写「实验目标」「第一步」「时间预算」「观察信号」「判定范围」「继续」；30 天路线按「第 1 周：…」逐周列出。未来步骤要说明需要先看到的证据，不能把未来结果写成已经发生。',
+        '方向排序用编号；7 天验证明确写「实验目标」「第一步」「观察信号」「判定范围」「继续」；30 天路线按「第 1 周：…」逐周列出。未来步骤要说明需要先看到的证据，不能把未来结果写成已经发生。',
+        Object.keys(limits).length ? budgetPrompt(limits) : '在「7 天验证」写清「时间预算」。如果现金上限未知，可建议零成本试验。',
         '每周只验证一个主要问题。「实验目标」「观察信号」「继续」须衡量同一种行为。「判定范围」说明达到门槛能确认什么，以及哪一步仍未知。确认收到只证明触达；能复述、纠正或追问具体内容最多证明看过或理解。试用要求对方明确说已完成指定操作，或给出可核对的操作、产物或使用结果；「打算用」「愿意用」「会按建议使用」都只是意向。用复述或追问当门槛时，目标只能验证理解；目标要验证试用时，门槛必须是实际使用。询价、同意报价和实际付款分开记录。',
         '实验目标、第一步和观察信号要使用同一种测试方法。若比较改前与改后，注明各用哪个版本；若验证同一版的复现一致性，注明两次都用同一版。提交前核对版本、动作和次数。',
         '「第一步：」同一行写一个可马上开始的动作，明确对象和交付物，能在用户最短可用时间内开始。另起一行用「行动标题：」写不超过 24 字的第一步标题。实验目标、执行对象、顺序和跟进规则必须和第 1 周一致；区分熟人和陌生客户，不混用。保留预算、保密和渠道限制，时间预算包括找人、等待或往返等已知开销。不可假设用户做过未被证实的准备工作。写明「停止或调整：」的条件。',
@@ -216,7 +228,7 @@ export async function createSideHustle(root) {
         inlineEvidenceHeading + '\n' + records.map(({ snippet }) => snippet).join('\n'),
       ].join('\n\n');
       return {
-        prompt, label, strategyRevision: revision, inlineEvidenceIds: records.map(({ id }) => id),
+        prompt, label, strategyRevision: revision, inlineEvidenceIds: records.map(({ id }) => id), limits, confirmedLimits,
         ...(catalog.length && { evidenceIds: catalog.map(({ id }) => id) }),
       };
     },
