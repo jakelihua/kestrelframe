@@ -528,6 +528,9 @@ dialog select { color: var(--ink); }
 dialog form .error { color: var(--danger); }
 dialog .dialog-actions, .record-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 7px; margin-top: 7px; }
 .result-field-heading { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px; }
+.result-investment-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 10px; margin-top: 8px; }
+.result-investment-fields input { min-width: 0; width: 100%; }
+#result-investment-hint { margin-top: 6px; color: var(--soft); font-size: .81rem; }
 .autoupdate { display: flex; align-items: center; gap: 6px; margin-top: 7px; }
 .autoupdate input { accent-color: var(--accent); }
 @media(min-width: 1000px) {

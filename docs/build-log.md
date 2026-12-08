@@ -131,6 +131,12 @@ Web 和 macOS 工作台打开空白档案，允许先记自己的经历。配置
 
 用同类合成档案重新走了一次浏览器流程。DeepSeek V4 Pro 保留了「未参与过测试的同行」，把联络、跟进和整理反馈各分配 20 分钟、0 元。采用实验后，获批路线显示相同的三项明细。
 
+## 用实际投入校准下一版估算
+
+「记录结果」可以选填实际耗时和现金支出。保存时读取关联规划的原始估算，让旧结果在路线更新后仍能按原版本对照。实际值作为档案证据进入下一次规划，当前投入上限仍按用户设置执行。
+
+在浏览器用合成数据验收，旧规划估算 60 分钟、0 元，复盘记录 75 分钟、0 元。DeepSeek V4 Pro 引用了这条复盘，简化后续动作，提交了 50 分钟、0 元的新草案。审批页和获批路线都保留对旧估算的对照。另测试了超支、空白、零值、旧规划缺少估算和重复提交。 [投入复盘回归](../test/portfolio.test.js)
+
 ## English summary
 
 KestrelFrame began as a local agent harness with durable sessions, tool adapters, read-only delegation, and reviewed file edits. A desktop prototype made it possible to test the whole workflow with a real model. The project then centered on side hustles: record experiences, form evidence-backed strength hypotheses, run one small experiment, and bring the result back into the journal.
@@ -156,3 +162,5 @@ Self-hosted instances now support self-service accounts with a separate workspac
 The strategy workspace now accepts weekly time and cash caps. The harness checks structured estimates and common explicit costs before review. Independent acceptance tests found discrepancies in split spending, cumulative minutes, and first-week table entries. Those cases are covered by the regression suite. [Budget regression tests](../test/budget.test.js)
 
 The review and approved plan now show per-action estimates and a total calculated by the harness. The planner checks common familiarity claims against the journal before review. The regression covers a colleague who had never joined a test and an unrelated record about a stranger. [Evidence regression tests](../test/portfolio.test.js)
+
+Results can record actual time and cash spent alongside the original estimate. In a synthetic browser walkthrough, DeepSeek cited a result of 75 minutes against a 60-minute estimate and proposed a simpler 50-minute follow-up under the saved cap. The approved route retained the original comparison. [Result regression tests](../test/portfolio.test.js)

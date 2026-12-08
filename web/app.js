@@ -1,6 +1,6 @@
 import { reviewDiff } from './diff.js';
 import { accountUnavailable, reloadAccount, showAccount } from './account.js';
-import { actionRoute, citedRecords, experimentSummary, experimentWarning, resultFacts } from './strategy.js';
+import { actionRoute, citedRecords, experimentSummary, experimentWarning, investmentSummary, resultFacts } from './strategy.js';
 
 const byId = (id) => document.getElementById(id);
 const feed = byId('feed');
@@ -582,6 +582,7 @@ function list(target, items, empty) {
 function openResult(strategy) {
   resultSubmission = { planHash: strategy.hash, requestId: crypto.randomUUID() };
   byId('result-form').reset();
+  byId('result-investment').open = false;
   byId('result-error').hidden = true;
   byId('result-plan').textContent = strategy.revision
     ? '关联到基于记录 #' + strategy.revision + ' 的已批准规划。'
@@ -791,6 +792,8 @@ function renderJournal() {
 function resultBreakdown(facts) {
   const details = element('dl', 'result-facts');
   details.append(row('我的动作', facts.action), row('观察结果', facts.outcome));
+  const investment = investmentSummary(facts.investment);
+  if (investment) details.append(row('实际投入', investment));
   return details;
 }
 
@@ -1121,8 +1124,10 @@ function resultCard(entry) {
   const facts = resultFacts(entry);
   card.append(element('p', 'result-meta', '记录 #' + entry.id + ' · ' + resultLabel(entry)));
   if (facts?.action) card.append(element('p', 'result-summary', facts.action.replace(/^【模拟(?:自检)?】/, '')));
-  card.append(element('p', facts?.action ? 'muted result-summary' : 'result-summary', facts?.outcome || entry.text),
-    evidenceButton(entry, '查看原文'));
+  card.append(element('p', facts?.action ? 'muted result-summary' : 'result-summary', facts?.outcome || entry.text));
+  const investment = investmentSummary(facts?.investment);
+  if (investment) card.append(element('p', 'muted result-summary', '实际投入 ' + investment));
+  card.append(evidenceButton(entry, '查看原文'));
   return card;
 }
 
@@ -1530,11 +1535,17 @@ byId('result-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const control = byId('save-result');
   const feedback = byId('result-error');
+  const minutes = byId('result-minutes');
+  const cash = byId('result-cash');
   control.disabled = true;
   feedback.hidden = true;
   try {
     const result = await request('/api/side-hustle/result', {
       ...resultSubmission, action: byId('result-action').value, outcome: byId('result-outcome').value,
+      actual: {
+        minutes: minutes.value === '' ? null : minutes.valueAsNumber,
+        cashCents: cash.value === '' ? null : Math.round(cash.valueAsNumber * 100),
+      },
     });
     await loadPortfolio();
     activityWeeksBack = 0;

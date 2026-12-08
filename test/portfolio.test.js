@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { createHarness } from '../src/index.js';
 import { createSideHustle } from '../src/side-hustle.js';
 import { reviewDiff } from '../web/diff.js';
-import { actionRoute, citedRecords, experimentSummary, experimentWarning, resultFacts, strategySections } from '../web/strategy.js';
+import { actionRoute, citedRecords, experimentSummary, experimentWarning, investmentSummary, resultFacts, strategySections } from '../web/strategy.js';
 
 test('本周实验摘要保留获批计划中的目标、预算、动作和观察信号', () => {
   const experiment = [
@@ -548,4 +548,58 @@ test('实验结果关联已批准快照，避免重复记录，并作为新证�
   await assert.rejects(dossier.recordResult({ ...payload, outcome: '另一条结果', planHash: original.hash }), /已经保存/);
   await assert.rejects(dossier.recordResult({ ...payload, requestId: randomUUID(), planHash: original.hash }), /规划已经更新/);
   assert.equal((await dossier.inspect()).entries.length, 2);
+});
+
+test('复盘保留实际投入和对应的旧估算，空白不补零，超支不改变上限', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'kestrelframe-actual-investment-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const dossier = await createSideHustle(root);
+  const file = join(root, 'side-hustle-strategy.md');
+  await dossier.add({ type: 'idea', text: '测试一页上手指南' });
+  await dossier.setLimits({ weeklyMinutes: 60, cashCents: 0 });
+  await writeFile(file, '<!-- kestrelframe-journal:1 -->\r\n## 7 天验证\r\n'
+    + '时间与成本：计划每周时间 45 分钟（上限 每周时间 60 分钟）、计划现金预算 0 元（上限 现金预算 0 元）。\r\n'
+    + '第一步：发指南请同行试用。');
+  const { strategy } = await dossier.inspect();
+  const result = { planHash: strategy.hash, requestId: randomUUID(), action: '发了指南并整理反馈', outcome: '收到配置成功的截图' };
+  for (const actual of [{ minutes: -1 }, { cashCents: 1.2 }, { cashCents: '0' }, { budget: 1 }]) {
+    await assert.rejects(dossier.recordResult({ ...result, actual }), /实际/);
+  }
+  const saved = await dossier.recordResult({ ...result, actual: { cashCents: 1250, minutes: 75 } });
+  const investment = { actual: { minutes: 75, cashCents: 1250 }, planned: { minutes: 45, cashCents: 0 } };
+  assert.deepEqual(saved.experiment.investment, investment);
+  assert.equal(investmentSummary(resultFacts(saved).investment), '75 分钟（原计划 45 分钟） · 12.5 元（原计划 0 元）');
+
+  const update = await dossier.prompt();
+  assert.deepEqual(update.limits, { weeklyMinutes: 60, cashCents: 0 });
+  assert.match(update.prompt, /实际数字不改变用户设置的上限/);
+  assert.ok(update.prompt.includes(JSON.stringify({ planRevision: 1, investment })));
+
+  const partial = await dossier.recordResult({ ...result, requestId: randomUUID(), actual: { minutes: null, cashCents: 0 } });
+  assert.deepEqual(partial.experiment.investment.actual, { cashCents: 0 });
+  assert.equal(investmentSummary(resultFacts(partial).investment), '0 元（原计划 0 元）');
+
+  await writeFile(file, '<!-- kestrelframe-journal:3 -->\n## 7 天验证\n第一步：访谈一位同行。');
+  const retried = await dossier.recordResult({ ...result, actual: { minutes: 75, cashCents: 1250 } });
+  assert.deepEqual(retried, saved);
+  await assert.rejects(dossier.recordResult({ ...result, actual: { minutes: 75, cashCents: 0 } }), /已经保存/);
+  const withoutBaseline = await dossier.recordResult({
+    ...result, planHash: (await dossier.inspect()).strategy.hash, requestId: randomUUID(), actual: { minutes: 15 },
+  });
+  assert.deepEqual(withoutBaseline.experiment.investment, { actual: { minutes: 15 }, planned: {} });
+  assert.equal(investmentSummary(resultFacts(withoutBaseline).investment), '15 分钟');
+
+  const harness = await createHarness({ root, provider: {
+    async complete({ messages }) {
+      if (messages.at(-1).role === 'user') return { role: 'assistant', content: null, tool_calls: [{
+        id: 'actual-evidence', type: 'function', function: { name: 'read_evidence', arguments: '{"id":2}' },
+      }] };
+      const { data } = JSON.parse(messages.at(-1).content);
+      assert.equal(data.planRevision, 1);
+      assert.deepEqual(data.investment, investment);
+      return { role: 'assistant', content: '已读到原计划与实际投入。' };
+    },
+  } });
+  const run = await harness.run(update.prompt, { ...update, evidenceIds: [saved.id] });
+  assert.equal(run.status, 'completed', run.error);
 });

@@ -1,6 +1,6 @@
 import { createStore, validateSessionId, workspaceWriteLock } from './store.js';
 import { createWorkspace } from './workspace.js';
-import { budgetFromRecords, budgetPrompt, parseBudget } from './budget.js';
+import { budgetFromRecords, budgetPrompt, parseActualInvestment, parseBudget, plannedInvestment } from './budget.js';
 
 export const strategyPath = 'side-hustle-strategy.md';
 export const strategyMarker = /^<!-- kestrelframe-journal:(\d+) -->\r?\n/;
@@ -10,13 +10,20 @@ const inlineEvidenceHeading = '用户原始记录（本轮已直接提供，含�
 const journalLock = '00000000-0000-0000-0000-000000000001';
 const categories = { idea: '点子', experience: '经验', feedback: '反馈', review: '复盘' };
 
+export function experimentEvidence(experiment) {
+  return {
+    planRevision: experiment.planRevision,
+    ...(experiment.investment && { investment: experiment.investment }),
+  };
+}
+
 function boundedRecords(entries) {
   const selected = new Map();
   let remaining = 8400;
   for (const entry of entries) {
     if (selected.size === inlineEvidenceLimit) break;
     if (selected.has(entry.id)) continue;
-    const experiment = entry.experiment ? { planRevision: entry.experiment.planRevision } : undefined;
+    const experiment = entry.experiment ? experimentEvidence(entry.experiment) : undefined;
     const snippet = JSON.stringify({ id: entry.id, type: categories[entry.type], text: entry.text, ...(experiment && { experiment }) });
     if (snippet.length > remaining) continue;
     selected.set(entry.id, { id: entry.id, snippet, experiment });
@@ -151,7 +158,8 @@ export async function createSideHustle(root) {
       if (result) {
         const existing = entries.find((entry) => entry.experiment?.requestId === result.requestId);
         if (existing) {
-          if (existing.experiment.planHash === result.planHash && existing.text === input.text) return existing;
+          if (existing.experiment.planHash === result.planHash && existing.text === input.text
+            && JSON.stringify(existing.experiment.investment?.actual ?? {}) === JSON.stringify(result.actual)) return existing;
           throw new Error('这次提交已经保存，请重新打开记录表单。');
         }
         if (result.current?.hash !== result.planHash) {
@@ -173,6 +181,9 @@ export async function createSideHustle(root) {
         ? {
           planHash: result.planHash, planRevision: result.current.revision, requestId: result.requestId,
           action: result.action, outcome: result.outcome,
+          ...(Object.keys(result.actual).length && {
+            investment: { actual: result.actual, planned: plannedInvestment(result.current.content) },
+          }),
         }
         : undefined;
       const entry = {
@@ -202,7 +213,7 @@ export async function createSideHustle(root) {
       }
       return saveEntry({ type, text: text.trim(), ...(source && { source }) });
     },
-    async recordResult({ planHash, requestId, action, outcome }) {
+    async recordResult({ planHash, requestId, action, outcome, actual }) {
       validateSessionId(requestId);
       if (typeof planHash !== 'string' || !/^[0-9a-f]{64}$/.test(planHash)) {
         throw new Error('请先打开要复盘的实验规划。');
@@ -210,11 +221,12 @@ export async function createSideHustle(root) {
       if ([action, outcome].some((value) => typeof value !== 'string' || !value.trim() || value.length > 1100)) {
         throw new Error('请分别记录你做了什么、对方做了什么，每项最多 1100 字。');
       }
+      const reported = parseActualInvestment(actual);
       return store.withLock(workspaceWriteLock, async () => {
         const current = await strategy();
         const facts = { action: action.trim(), outcome: outcome.trim() };
         const text = '我实际做了什么：' + facts.action + '\n对方实际做了什么：' + facts.outcome;
-        return saveEntry({ type: 'review', text }, { planHash, requestId, current, ...facts });
+        return saveEntry({ type: 'review', text }, { planHash, requestId, current, actual: reported, ...facts });
       });
     },
     async prompt({ brief = '', focusId } = {}) {
@@ -259,6 +271,7 @@ export async function createSideHustle(root) {
           '如果实验结果是没人回复或无法确认邀请已被看到，结论是触达证据不足，不能判定需求不成立，也不能断言渠道无效。优先在原投入内做一次最小的触达确认，不因沉默扩大投入或增加触达人数。',
           '仅当新记录明确写了本人自检及其差异时，才报告自检不一致，并限定到已测材料、标准和条件。对方理解或还没照做，不能推断本人自检过、评分不稳或材料失效。仅当原文报告的差异仍未排查且用户未改验别的问题，本周第一步应修订产生分歧的标准，主要信号应是用同一材料复测的结果。一次自检差异不足以判定整个交付物、需求或副业方向不成立，即使旧规划已这样写也要按原始记录纠正。',
           '在 7 天验证写「为什么调整：」，引用新 #记录，先写本次已观察的结果与范围，再写仍未知的事和对应的最小动作。已批准的原计划是历史提案，其中未执行或未汇报的步骤不能写成已经完成。',
+          '复盘记录的 experiment.investment.actual 是用户报告的真实投入，planned 是该记录所关联旧规划的估算。minutes 为分钟，cashCents 为人民币分。0 表示明确无投入，缺失表示未知，不能补作 0。单条记录只用来校准类似动作；时间或支出高于旧估算时，优先缩小或简化动作，让新版符合当前上限。实际数字不改变用户设置的上限，也不能推断差额来自哪个步骤。引用该记录说明为什么调整，把旧估算和实际投入的具体数值写在「下一次复盘」，避免把历史投入混进本周预算。',
         ] : []),
         ...(brief ? [brief] : []),
         ...(focusId ? ['用户选择从记录 #' + focusId + ' 开始拟定一项本周实验。'] : []),

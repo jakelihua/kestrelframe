@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { parseBudget, proposalBudgetSchema, withProposalBudget } from './budget.js';
-import { checkParticipantLabels, evidenceCatalogLimit, inlineEvidenceLimit, originalRecordIds, originalRecords, referenceIds, strategyMarker, strategyPath } from './side-hustle.js';
+import { checkParticipantLabels, evidenceCatalogLimit, experimentEvidence, inlineEvidenceLimit, originalRecordIds, originalRecords, referenceIds, strategyMarker, strategyPath } from './side-hustle.js';
 import { atomicWrite, createStore, workspaceWriteLock } from './store.js';
 import { builtInTools, invoke, toolDefinitions, toolResult } from './tools.js';
 import { createWorkspace } from './workspace.js';
@@ -177,7 +177,7 @@ export async function createHarness({ root = process.cwd(), provider, tools = {}
         if (!entry) throw new Error('这条记录已不可用，请使用仍可读取的证据。');
         const data = {
           kind: 'journal_evidence', id, type: entry.type, text: entry.text,
-          ...(entry.experiment && { planRevision: entry.experiment.planRevision }),
+          ...(entry.experiment && experimentEvidence(entry.experiment)),
         };
         const size = JSON.stringify({ ok: true, data }).length;
         if (loaded.reduce((sum, result) => sum + JSON.stringify(result).length, size) > 8400) {

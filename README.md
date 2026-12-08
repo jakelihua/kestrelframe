@@ -42,7 +42,7 @@ flowchart LR
 2. **Capture what happened.** Add an idea, a concrete example, something someone told you, or the result of an experiment. Entries have stable IDs, so you can see what a profile claim is based on.
 3. **Generate or refresh your strategy.** The agent uses recent entries and the previous approved strategy. From the strategy workspace, open **设置投入上限** to set your weekly minutes and cash in CNY. Zero is a valid cap. The agent proposes a single file, `side-hustle-strategy.md`.
 4. **Review the changes.** Check the goal, first action, budget, and conditions for moving forward. The evidence row states what the observed result can establish. Expand the line-by-line diff or the full file as needed. The workspace file changes after approval.
-5. **Bring back the results.** Open **记结果** from the weekly experiment and record what you did and what the other person actually did. The result stays linked to the exact approved plan. Use **根据结果更新** to review how the next proposal responds to it. A missing reply is a signal about reach, not proof that there is no demand.
+5. **Bring back the results.** Record what you did and what the other person actually did. You can also report your actual time and cash spent. The result stays linked to the exact approved plan, so **根据结果更新** can use the original estimate and actual investment to refine the next proposal. A missing reply leaves reach unconfirmed.
 
 ## Run it
 
@@ -119,6 +119,8 @@ The turn, record, and character limits below are KestrelFrame defaults. The plan
 Run `node experiments/check-context.js` to reproduce the offline size checks with a stub provider and synthetic data. Run `node --test` for recovery and citation coverage. The table reports JavaScript string lengths. Execution details show provider-reported token counts when available and save them with the session. On-demand reads add tool round trips, so measure total tokens, latency, and answer quality across the full run. [Reproduction script](experiments/check-context.js) · [DeepSeek context caching](https://api-docs.deepseek.com/guides/kv_cache/)
 
 **Weekly investment caps.** When a cap is known, the planner estimates minutes and cash per action. The harness calculates and checks the total and renders the breakdown in the review and the approved plan. Changing a saved cap invalidates pending drafts. Budget estimates and implicit costs still need human review. [Budget regression tests](test/budget.test.js)
+
+**Compare estimated and actual investment.** A result can include actual minutes and cash, including amounts that exceeded the plan. The journal keeps the estimate from the exact plan version, when available. Future proposals can use that comparison while continuing to observe the saved caps. Blank fields represent unknown values. [Result regression tests](test/portfolio.test.js)
 
 **Participant descriptions.** The planner uses the journal’s descriptions for people it refers to. Common claims about whether someone is an acquaintance or a stranger are checked against available source records before review. An unconfirmed relationship stays unspecified, even if an earlier draft described it differently. [Evidence regression tests](test/portfolio.test.js)
 

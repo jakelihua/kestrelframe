@@ -156,6 +156,16 @@
         <button id="no-reply" class="message-action" type="button">没有收到回复</button>
       </div>
       <textarea id="result-outcome" rows="2" maxlength="1100" required></textarea>
+      <details id="result-investment" class="disclosure">
+        <summary>记录实际投入（选填）</summary>
+        <div class="result-investment-fields">
+          <label for="result-minutes">实际耗时（分钟）</label>
+          <label for="result-cash">实际支出（元）</label>
+          <input id="result-minutes" type="number" min="0" step="1" inputmode="numeric" aria-describedby="result-investment-hint">
+          <input id="result-cash" type="number" min="0" step="0.01" inputmode="decimal" aria-describedby="result-investment-hint">
+        </div>
+        <p id="result-investment-hint">不知道可以留空。没有花钱，填 0 元。</p>
+      </details>
       <p id="result-error" class="error" role="alert" hidden></p>
       <div class="dialog-actions">
         <button id="cancel-result" class="secondary" type="button">取消</button>

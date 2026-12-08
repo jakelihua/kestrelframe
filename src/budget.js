@@ -17,6 +17,20 @@ export function parseBudget(input = {}) {
   return budget;
 }
 
+export function parseActualInvestment(input = {}) {
+  if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some((key) => key !== 'minutes' && key !== 'cashCents')) {
+    throw new Error('请提交有效的实际耗时和支出。');
+  }
+  const actual = {};
+  for (const [key, label] of [['minutes', '实际耗时（分钟）'], ['cashCents', '实际支出（人民币分）']]) {
+    const amount = input[key];
+    if (amount === undefined || amount === null) continue;
+    if (!Number.isSafeInteger(amount) || amount < 0) throw new Error(label + '须填写非负整数。');
+    actual[key] = amount;
+  }
+  return actual;
+}
+
 const numeral = '(\\d+(?:\\.\\d+)?|[零〇一二两三四五六七八九十]+|半)';
 const weekly = new RegExp('^(?:我(?:本人)?\\s*)?每周\\s*(?:最多|只能|仅有|仅|可投入|可以投入|能投入|可用|不超过|上限(?:为)?)\\s*' + numeral + '\\s*(小时|分钟)$');
 const cash = new RegExp('^(?:我(?:的)?\\s*)?(?:本周)?(?:现金)?预算(?:上限)?\\s*(?:是|为|最多|不超过|[:：])?\\s*' + numeral + '\\s*元$');
@@ -61,7 +75,9 @@ export function budgetFromRecords(entries) {
 }
 
 function display(key, amount) {
-  const value = key === 'cashCents' ? (amount / 100).toFixed(2).replace(/\.?0+$/, '') + ' 元' : amount + ' 分钟';
+  const cents = amount % 100;
+  const cash = Math.floor(amount / 100) + (cents ? '.' + String(cents).padStart(2, '0').replace(/0$/, '') : '');
+  const value = key === 'cashCents' ? cash + ' 元' : amount + ' 分钟';
   return fields[key].label + ' ' + value;
 }
 
@@ -122,6 +138,19 @@ const outlay = new RegExp('(?:花费|花掉|花|支付|支出|购买|投入|使�
 const recurringDays = new RegExp('(?:连续\\s*)?' + numeral + '\\s*天\\s*(?:每天|每日|各)\\s*$');
 const firstWeek = /^[ \t]*(?:[-+|]\s*)?第\s*[一1]\s*周\s*[:|]/m;
 const nextWeek = /^##\s+|^[ \t]*(?:[-+|]\s*)?第\s*[二三四234]\s*周\s*[:|]/m;
+
+export function plannedInvestment(content) {
+  const heading = weeklyHeading.exec(content);
+  if (!heading) return {};
+  const row = /^\r?\n时间与成本：([^\r\n]+)/.exec(content.slice(heading.index + heading[0].length))?.[1];
+  if (!row) return {};
+  const plan = {};
+  const minutes = /(?:^|、)计划每周时间 (\d+) 分钟（上限 /.exec(row);
+  const cash = /(?:^|、)计划现金预算 (\d+)(?:\.(\d{1,2}))? 元（上限 /.exec(row);
+  if (minutes) plan.minutes = Number(minutes[1]);
+  if (cash) plan.cashCents = Number(cash[1]) * 100 + Number((cash[2] || '').padEnd(2, '0'));
+  return parseActualInvestment(Object.fromEntries(Object.entries(plan).filter(([, amount]) => Number.isSafeInteger(amount))));
+}
 
 function quantity(raw, unit) {
   return Math.round(number(raw) * (unit === '元' ? 100 : unit === '小时' ? 60 : 1));

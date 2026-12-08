@@ -151,9 +151,21 @@ export function experimentWarning(summary) {
 
 export function resultFacts(entry) {
   if (entry.experiment?.action && entry.experiment?.outcome) {
-    const { action, outcome } = entry.experiment;
-    return { action, outcome };
+    const { action, outcome, investment } = entry.experiment;
+    return { action, outcome, ...(investment && { investment }) };
   }
   const match = /^我实际做了什么：([\s\S]+?)\n对方实际做了什么：([\s\S]+)$/.exec(entry.text);
   return match ? { action: match[1], outcome: match[2] } : null;
+}
+
+export function investmentSummary({ actual, planned } = {}) {
+  const units = {
+    minutes: (value) => value + ' 分钟',
+    cashCents: (value) => {
+      const cents = value % 100;
+      return Math.floor(value / 100) + (cents ? '.' + String(cents).padStart(2, '0').replace(/0$/, '') : '') + ' 元';
+    },
+  };
+  return Object.entries(units).filter(([key]) => actual?.[key] !== undefined).map(([key, format]) =>
+    format(actual[key]) + (planned?.[key] === undefined ? '' : '（原计划 ' + format(planned[key]) + '）')).join(' · ');
 }
