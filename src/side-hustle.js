@@ -4,6 +4,8 @@ import { createWorkspace } from './workspace.js';
 export const strategyPath = 'side-hustle-strategy.md';
 export const strategyMarker = /^<!-- kestrelframe-journal:(\d+) -->\r?\n/;
 export const evidenceCatalogLimit = 32;
+export const inlineEvidenceLimit = 20;
+const inlineEvidenceHeading = '用户原始记录（本轮已直接提供，含稳定编号）：';
 const journalLock = '00000000-0000-0000-0000-000000000001';
 const categories = { idea: '点子', experience: '经验', feedback: '反馈', review: '复盘' };
 
@@ -11,7 +13,7 @@ function boundedRecords(entries) {
   const selected = new Map();
   let remaining = 8400;
   for (const entry of entries) {
-    if (selected.size === 20) break;
+    if (selected.size === inlineEvidenceLimit) break;
     if (selected.has(entry.id)) continue;
     const experiment = entry.experiment ? { planRevision: entry.experiment.planRevision } : undefined;
     const snippet = JSON.stringify({ id: entry.id, type: categories[entry.type], text: entry.text, ...(experiment && { experiment }) });
@@ -22,8 +24,24 @@ function boundedRecords(entries) {
   return [...selected.values()].sort((a, b) => a.id - b.id);
 }
 
-function referenceIds(text) {
-  return Array.from(text.matchAll(/(?:^|[^#])#(\d+)/g), ([, id]) => Number(id));
+export function referenceIds(text) {
+  return Array.from(text.matchAll(/(?<!#)#(\d+)/g), ([, id]) => Number(id));
+}
+
+export function originalRecordIds(prompt, revision) {
+  const marker = '\n\n' + inlineEvidenceHeading + '\n';
+  const offset = prompt.lastIndexOf(marker);
+  if (offset < 0) return undefined;
+  // Older checkpoints contain the original prompt but have no separate ID list.
+  // The final section contains one JSON object per line. Record text stays escaped.
+  try {
+    const records = prompt.slice(offset + marker.length).trimEnd().split('\n').map((line) => JSON.parse(line));
+    if (records.length > inlineEvidenceLimit || records.some((record) =>
+      !Number.isSafeInteger(record?.id) || record.id < 1 || record.id > revision || typeof record.text !== 'string')) return [];
+    return records.map(({ id }) => id);
+  } catch {
+    return [];
+  }
 }
 
 function recordSize(records) {
@@ -189,14 +207,18 @@ export async function createSideHustle(root) {
         ] : []),
         ...(brief ? [brief] : []),
         ...(focusId ? ['用户选择从记录 #' + focusId + ' 开始拟定一项本周实验。'] : []),
+        '草案中的 #数字 表示档案引用。只引用本轮已直接提供或已经读取原文的记录；上一版策略和目录预览里的编号不足以作为引用依据。',
         ...(catalog.length ? [
-          '优先使用已经提供的原文。原文足以完成规划时直接提交。只有关键判断缺少依据时，才根据目录预览用 read_evidence 读取最相关的编号。只引用本轮已看到原文的记录，省略未采用的目录项。重复读取可能只返回对本轮原文的引用。',
+          '优先使用已经提供的原文。原文足以完成规划时直接提交。只有关键判断缺少依据时，才根据目录预览用 read_evidence 读取最相关的编号。重复读取可能只返回对本轮原文的引用。',
           '可按编号读取的档案目录：\n' + catalog.map(({ line }) => line).join('\n'),
         ] : []),
         '上一版策略：\n' + JSON.stringify(previous),
-        '用户原始记录（本轮已直接提供，含稳定编号）：\n' + records.map(({ snippet }) => snippet).join('\n'),
+        inlineEvidenceHeading + '\n' + records.map(({ snippet }) => snippet).join('\n'),
       ].join('\n\n');
-      return { prompt, label, strategyRevision: revision, ...(catalog.length && { evidenceIds: catalog.map(({ id }) => id) }) };
+      return {
+        prompt, label, strategyRevision: revision, inlineEvidenceIds: records.map(({ id }) => id),
+        ...(catalog.length && { evidenceIds: catalog.map(({ id }) => id) }),
+      };
     },
   };
 }

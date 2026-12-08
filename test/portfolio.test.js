@@ -367,7 +367,60 @@ test('档案条数多但近期原文够短时直接读取，并补入明确指�
   assert.ok(update.evidenceIds.includes(4));
 });
 
-test('长档案只按目录读原文，跨恢复重复读取只返回同轮引用', async (t) => {
+test('只使用直接提供的记录，旧检查点从原提示词恢复内嵌编号', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'kestrelframe-inline-evidence-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const dossier = await createSideHustle(root);
+  for (let id = 1; id <= 25; id++) {
+    await dossier.add({ type: 'experience', text: '第 ' + id + ' 条短记录。' });
+  }
+  const { prompt, ...options } = await dossier.prompt();
+  assert.equal(options.evidenceIds, undefined);
+  assert.deepEqual(options.inlineEvidenceIds, Array.from({ length: 20 }, (_, i) => i + 6));
+  const proposal = (id, citations) => ({
+    role: 'assistant', content: null, tool_calls: [{
+      id, type: 'function', function: {
+        name: 'propose_file', arguments: JSON.stringify({
+          path: 'side-hustle-strategy.md', content: '## 优势画像\n依据 ' + citations,
+        }),
+      },
+    }],
+  });
+
+  for (const legacy of [false, true]) {
+    const before = await createHarness({ root, provider: {
+      async complete({ messages }) {
+        if (messages.at(-1).role === 'user') return proposal('bad', '#25#1、#88');
+        assert.match(JSON.parse(messages.at(-1).content).error, /未核对的引用：#1、#88$/);
+        throw new Error('暂停后恢复');
+      },
+    } });
+    const paused = await before.run(prompt, options);
+    assert.equal(paused.status, 'model_error');
+    assert.equal(paused.pending, undefined);
+    assert.deepEqual(paused.turns[0].inlineEvidenceIds, options.inlineEvidenceIds);
+    assert.equal((await dossier.inspect()).strategy, null);
+    if (legacy) {
+      delete paused.turns[0].inlineEvidenceIds;
+      await writeFile(join(root, '.harness', paused.id + '.json'), JSON.stringify(paused));
+    }
+    const after = await createHarness({ root, provider: {
+      async complete({ messages }) {
+        const last = messages.at(-1).tool_call_id;
+        if (last === 'bad') return proposal('still-bad', '#1');
+        assert.match(JSON.parse(messages.at(-1).content).error, /未核对的引用：#1$/);
+        return proposal('corrected', '#25');
+      },
+    } });
+    const resumed = await after.resume(paused.id);
+    assert.equal(resumed.id, paused.id);
+    assert.equal(resumed.status, 'waiting_approval', resumed.error);
+    assert.match(resumed.pending.after, /依据 #25$/m);
+    assert.equal((await dossier.inspect()).strategy, null);
+  }
+});
+
+test('长档案续跑后只允许引用直接提供和已读取原文的记录', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'kestrelframe-evidence-read-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const dossier = await createSideHustle(root);
@@ -376,6 +429,7 @@ test('长档案只按目录读原文，跨恢复重复读取只返回同轮引�
   }
   const { prompt, ...options } = await dossier.prompt();
   assert.ok(options.evidenceIds.includes(18));
+  assert.deepEqual(options.inlineEvidenceIds, [20]);
   assert.match(prompt, /^#18 经验/gm);
   assert.doesNotMatch(prompt, /核对结果 18/);
   assert.match(prompt, /核对结果 20/);
@@ -383,9 +437,9 @@ test('长档案只按目录读原文，跨恢复重复读取只返回同轮引�
     id: callId, type: 'function', function: { name: 'read_evidence', arguments: JSON.stringify({ id }) },
   });
   const call = (...tool_calls) => ({ role: 'assistant', content: null, tool_calls });
-  const propose = (id, recordId) => call({
+  const propose = (id, citations) => call({
     id, type: 'function', function: {
-      name: 'propose_file', arguments: JSON.stringify({ path: 'side-hustle-strategy.md', content: '## 优势画像\n见记录 #' + recordId }),
+      name: 'propose_file', arguments: JSON.stringify({ path: 'side-hustle-strategy.md', content: '## 优势画像\n见记录 ' + citations }),
     },
   });
   const first = await createHarness({ root, provider: {
@@ -397,6 +451,7 @@ test('长档案只按目录读原文，跨恢复重复读取只返回同轮引�
   } });
   const paused = await first.run(prompt, options);
   assert.equal(paused.status, 'model_error');
+  assert.deepEqual(paused.turns[0].inlineEvidenceIds, [20]);
   const newer = await dossier.add({ type: 'idea', text: 'NEXT_RUN_ONLY' });
   const resumedHarness = await createHarness({ root, provider: {
     async complete({ messages }) {
@@ -409,14 +464,15 @@ test('长档案只按目录读原文，跨恢复重复读取只返回同轮引�
       assert.equal(results.get('duplicate').data.text, undefined);
       assert.equal(results.get('out-of-catalog').ok, false);
       assert.doesNotMatch(JSON.stringify(messages), /NEXT_RUN_ONLY/);
-      if (!results.has('unread-proposal')) return propose('unread-proposal', 17);
-      assert.match(results.get('unread-proposal').error, /未核对的引用：#17/);
-      return propose('read-proposal', 18);
+      if (!results.has('unread-proposal')) return propose('unread-proposal', '#20、#18、#17、#' + newer.id);
+      assert.match(results.get('unread-proposal').error, /未核对的引用：#17、#21$/);
+      return propose('read-proposal', '#20、#18');
     },
   } });
   const resumed = await resumedHarness.resume(paused.id);
   assert.equal(resumed.status, 'waiting_approval', resumed.error);
-  assert.match(resumed.pending.after, /见记录 #18/);
+  assert.match(resumed.pending.after, /见记录 #20、#18/);
+  assert.equal((await dossier.inspect()).strategy, null);
   assert.deepEqual(resumed.events.filter(({ evidenceId }) => evidenceId === 18).map(({ reused }) => reused), [false, true]);
 });
 

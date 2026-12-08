@@ -111,6 +111,14 @@ Chrome 复测中，模型等待期间主动停止服务，重启后点击一次�
 
 Web 和 macOS 工作台打开空白档案，允许先记自己的经历。配置模型后可以开始访谈或生成实验。中英文 README 改用实际空白工作台的截图，并把 Harness 的原文引用、人工审批和中断恢复放到开头。回归测试验证注册后的档案、对话和路线为空，第一条记录来自用户输入。
 
+## 规划提交前校验档案引用
+
+生成规划时，把直接提供的原文编号和工具读到的原文一起纳入校验范围。模型提交带有未核对编号的草案时，会收到具体的编号并有机会修订，用户批准后才写入文件。续跑使用同一份检查点。缺少编号列表的旧检查点可以从已保存的规划输入恢复直接提供的原文。
+
+回归覆盖虚构编号、档案里确实存在但本轮未读的旧记录、只有预览的记录，以及任务启动后才保存的记录。
+
+在 20 条合成档案上做了一次 DeepSeek V4 Pro 联调。先注入无效引用并模拟中断，随后从同一会话恢复。模型按需读到第 18 条原文，提交的 4 个引用均有本轮原文，审批前文件不存在，确认后落盘正文与草案一致。
+
 ## English summary
 
 KestrelFrame began as a local agent harness with durable sessions, tool adapters, read-only delegation, and reviewed file edits. A desktop prototype made it possible to test the whole workflow with a real model. The project then centered on side hustles: record experiences, form evidence-backed strength hypotheses, run one small experiment, and bring the result back into the journal.
