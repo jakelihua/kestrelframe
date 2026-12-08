@@ -490,6 +490,7 @@ function approval(pending) {
       if (after?.[key]) summary.append(row(label, after[key]));
     }
     if (summary.childElementCount) rationale.append(summary);
+    if (after?.investment) rationale.append(investmentDetails(after.investment, true));
     const previousRecords = new Set(citedRecords(pending.before || '').filter((id) => id <= previousRevision));
     const proposedRecords = new Set(citedRecords(pending.after));
     const sources = dossier.entries.filter(({ id }) => id <= revision && (previousRecords.has(id) || proposedRecords.has(id)));
@@ -598,6 +599,15 @@ function row(label, value) {
   if (value.includes('\n')) detail.classList.add('multiline');
   item.append(element('dt', '', label), detail);
   return item;
+}
+
+function investmentDetails(investment, open = false) {
+  const details = element('details', 'disclosure investment-details');
+  details.open = open;
+  const list = element('ul');
+  for (const item of investment.split('\n')) list.append(element('li', '', item));
+  details.append(element('summary', '', '投入明细'), list);
+  return details;
 }
 
 function recordCard() {
@@ -1260,6 +1270,7 @@ function renderPortfolio() {
   if (summary?.budget) {
     const budget = element('section', 'route-side-card route-budget');
     budget.append(element('h3', '', '本周投入'), element('p', '', summary.budget));
+    if (summary.investment) budget.append(investmentDetails(summary.investment));
     side.append(budget);
   }
   const roadmap = element('div', 'route-roadmap');

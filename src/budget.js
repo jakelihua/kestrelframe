@@ -67,22 +67,50 @@ function display(key, amount) {
 
 export function budgetPrompt(limits) {
   const caps = Object.entries(limits).map(([key, amount]) => display(key, amount)).join('、');
-  return '本轮投入上限为 ' + caps + '。用 propose_file 的 budget 参数提交本周计划投入。weeklyMinutes 的单位是分钟，cashCents 的单位是人民币分。'
-    + '字段值是本周预计投入总量，必须在对应上限内。零是明确的上限。正文写具体安排，每项有数字的投入只写一次，写明实际数字和单位，不重复汇总。提交时会自动生成汇总。保留「## 7 天验证」标题。';
+  return '本轮投入上限为 ' + caps + '。用 propose_file 的 budget.steps 按顺序提交本周各项动作及用户的投入估计，'
+    + '例如准备材料、联系、整理结果，算上必要的跟进。每项仅填上限已知的维度，weeklyMinutes 的单位是分钟，cashCents 的单位是人民币分。'
+    + '按动作估算，不必用满上限。若没有支出，填写 0。区分用户占用的工时与对方独立试用的时间。'
+    + '正文写具体安排，时间与成本总额及投入明细由系统生成。保留「## 7 天验证」标题。';
 }
 
-export function proposalBudgetSchema(parameters, limits) {
+export function proposalBudgetSchema(parameters, limits, itemized) {
   const properties = Object.fromEntries(Object.keys(limits).map((key) => [
-    key, { type: 'integer', minimum: 0, description: '本周计划投入，单位：' + fields[key].unit },
+    key, { type: 'integer', minimum: 0, maximum: limits[key], description: '计划投入，单位：' + fields[key].unit },
   ]));
+  const totals = { type: 'object', properties, required: Object.keys(properties), additionalProperties: false };
+  const step = {
+    ...totals,
+    properties: { action: { type: 'string', minLength: 1, maxLength: 60, description: '一项具体动作，单行，不含用量或记录编号' }, ...properties },
+    required: ['action', ...totals.required],
+  };
+  const budget = itemized ? { type: 'object', additionalProperties: false, required: ['steps'], properties: {
+    steps: { type: 'array', minItems: 1, maxItems: 8, items: step },
+  } } : totals;
   return {
     ...parameters,
-    properties: {
-      ...parameters.properties,
-      budget: { type: 'object', properties, required: Object.keys(properties), additionalProperties: false },
-    },
+    properties: { ...parameters.properties, budget },
     required: [...parameters.required, 'budget'],
   };
+}
+
+function plannedSteps(input, limits) {
+  if (Object.keys(input ?? {}).length !== 1 || !Array.isArray(input.steps) || input.steps.length < 1 || input.steps.length > 8) {
+    throw new Error('请在 budget.steps 中按顺序填写 1–8 项本周动作和对应的投入估计。');
+  }
+  const keys = Object.keys(limits);
+  return input.steps.map((entry) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error('每项投入明细必须包含动作与投入数值。');
+    const { action, ...amounts } = entry;
+    if (typeof action !== 'string' || !action.trim() || action.length > 60 || /[\p{Cc}\p{Zl}\p{Zp}<>]|#\d/u.test(action)) {
+      throw new Error('投入明细的动作须为不带记录编号的 1–60 字单行文本。');
+    }
+    const budget = parseBudget(amounts);
+    if (Object.keys(budget).length !== keys.length || keys.some((key) => budget[key] === undefined)) {
+      throw new Error('每项动作都须填写且仅填写已知上限的投入维度。没有投入请填 0。');
+    }
+    checkActionTotals(action.normalize('NFKC'), budget);
+    return { action: action.trim(), budget };
+  });
 }
 
 const weeklyHeading = /^##[ \t]+(?:7[ \t]*天(?:验证|实验)|本周(?:主)?实验)[ \t]*$/m;
@@ -121,9 +149,12 @@ function checkActionTotals(section, budget) {
   }
 }
 
-export function withProposalBudget(content, proposed, limits) {
-  const budget = parseBudget(proposed);
+export function withProposalBudget(content, proposed, limits, itemized = false) {
   const keys = Object.keys(limits);
+  const steps = itemized ? plannedSteps(proposed, limits) : undefined;
+  const budget = steps
+    ? Object.fromEntries(keys.map((key) => [key, steps.reduce((total, step) => total + step.budget[key], 0)]))
+    : parseBudget(proposed);
   for (const key of keys) {
     if (budget[key] === undefined) throw new Error('请在 budget 参数中提供' + fields[key].label + '的本周计划值。');
     if (budget[key] > limits[key]) throw new Error('本周计划超过上限：' + display(key, limits[key]) + '。请缩小实验后重新提交。');
@@ -132,6 +163,9 @@ export function withProposalBudget(content, proposed, limits) {
     if (!Object.hasOwn(limits, key)) throw new Error('budget 参数只填写已提供上限的字段。');
   }
   const normalized = content.normalize('NFKC').replace(/[*_]/g, '');
+  if (itemized && /^[ \t]*(?:[-+]\s*)?(?:#{3,6}\s+)?(?:投入明细|时间与成本)(?:[ \t]*:|[ \t]*$)/m.test(normalized)) {
+    throw new Error('请省略正文中的「时间与成本」和「投入明细」，系统会根据 budget.steps 生成。');
+  }
   const ownStatements = normalized.split(/[。!?;,\n]/).filter((statement) =>
     !/(?:客户|对方|外部|潜在买家)(?:的|自身|侧)?(?:预算|每周(?:可用)?时间)/.test(statement));
   if (limits.cashCents !== undefined && ownStatements.some((line) => cashUnknown.test(line))) {
@@ -155,5 +189,9 @@ export function withProposalBudget(content, proposed, limits) {
   const week = firstWeek.exec(normalized);
   if (week) checkActionTotals(normalized.slice(week.index + week[0].length).split(nextWeek, 1)[0], budget);
   const summary = keys.map((key) => '计划' + display(key, budget[key]) + '（上限 ' + display(key, limits[key]) + '）').join('、');
-  return content.replace(weeklyHeading, (heading) => heading + '\n时间与成本：' + summary + '。');
+  const lines = ['时间与成本：' + summary + '。'];
+  if (steps) {
+    lines.push('投入明细：', ...steps.map((step) => '- ' + step.action + ' · ' + keys.map((key) => display(key, step.budget[key])).join(' · ')));
+  }
+  return content.replace(weeklyHeading, (heading) => heading + '\n' + lines.join('\n') + '\n');
 }

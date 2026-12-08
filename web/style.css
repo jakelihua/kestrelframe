@@ -249,6 +249,8 @@ summary { width: max-content; max-width: 100%; }
 }
 .latest-result > .secondary { display: flex; margin-top: 14px; width: fit-content; }
 .route-budget > p { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--soft); font-size: .88rem; line-height: 1.6; }
+.investment-details ul { margin: 8px 0 0; padding-inline-start: 20px; color: var(--soft); font-size: .88rem; line-height: 1.6; overflow-wrap: anywhere; }
+.investment-details li + li { margin-top: 5px; }
 .route-run-status { min-width: 0; padding: 13px; border: 1px solid var(--outline); border-radius: 9px; color: var(--accent); background: var(--tint); font-size: .86rem; }
 .route-run-status p { margin-top: 5px; color: var(--soft); line-height: 1.5; }
 .route-run-status button { margin-top: 10px; }

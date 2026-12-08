@@ -118,7 +118,9 @@ The turn, record, and character limits below are KestrelFrame defaults. The plan
 
 Run `node experiments/check-context.js` to reproduce the offline size checks with a stub provider and synthetic data. Run `node --test` for recovery and citation coverage. The table reports JavaScript string lengths. Execution details show provider-reported token counts when available and save them with the session. On-demand reads add tool round trips, so measure total tokens, latency, and answer quality across the full run. [Reproduction script](experiments/check-context.js) · [DeepSeek context caching](https://api-docs.deepseek.com/guides/kv_cache/)
 
-**Weekly investment caps.** The planner submits estimated minutes and cash in cents as structured values when a cap is known. The harness checks the totals and common explicit amounts in the plan text, then creates the budget line shown in the review. Changing a saved cap invalidates pending drafts. Budget estimates and implicit costs still need human review. [Budget regression tests](test/budget.test.js)
+**Weekly investment caps.** When a cap is known, the planner estimates minutes and cash per action. The harness calculates and checks the total and renders the breakdown in the review and the approved plan. Changing a saved cap invalidates pending drafts. Budget estimates and implicit costs still need human review. [Budget regression tests](test/budget.test.js)
+
+**Participant descriptions.** The planner uses the journal’s descriptions for people it refers to. Common claims about whether someone is an acquaintance or a stranger are checked against available source records before review. An unconfirmed relationship stays unspecified, even if an earlier draft described it differently. [Evidence regression tests](test/portfolio.test.js)
 
 ## Research and product experiments
 

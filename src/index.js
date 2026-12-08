@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { parseBudget, proposalBudgetSchema, withProposalBudget } from './budget.js';
-import { evidenceCatalogLimit, inlineEvidenceLimit, originalRecordIds, referenceIds, strategyMarker, strategyPath } from './side-hustle.js';
+import { checkParticipantLabels, evidenceCatalogLimit, inlineEvidenceLimit, originalRecordIds, originalRecords, referenceIds, strategyMarker, strategyPath } from './side-hustle.js';
 import { atomicWrite, createStore, workspaceWriteLock } from './store.js';
 import { builtInTools, invoke, toolDefinitions, toolResult } from './tools.js';
 import { createWorkspace } from './workspace.js';
@@ -194,12 +194,13 @@ export async function createHarness({ root = process.cwd(), provider, tools = {}
     const catalog = new Set(turn.evidenceIds);
     const limits = turn.limits;
     const hasLimits = limits && Object.keys(limits).length > 0;
+    const usesCurrentPlanContract = turn.planContract === 2;
     return {
       update_plan: builtIn.update_plan,
       ...(turn.evidenceIds?.length && { read_evidence: evidenceReader(turn) }),
       propose_file: {
         ...builtIn.propose_file,
-        ...(hasLimits && { parameters: proposalBudgetSchema(builtIn.propose_file.parameters, limits) }),
+        ...(hasLimits && { parameters: proposalBudgetSchema(builtIn.propose_file.parameters, limits, usesCurrentPlanContract) }),
         description: 'Submit the complete side-hustle strategy in ' + strategyPath + ' for review.',
         async run({ path, content, budget }) {
           if (path !== strategyPath || typeof content !== 'string' || !content.trim()) {
@@ -208,7 +209,8 @@ export async function createHarness({ root = process.cwd(), provider, tools = {}
           if (turn.confirmedLimits && !(await limitsCurrent(turn))) {
             throw new Error('投入上限已变化，请按当前上限重新生成规划。');
           }
-          const available = new Set([...(inline ?? []), ...loadedEvidence(turn).map(({ data }) => data.id)]);
+          const loaded = loadedEvidence(turn).map(({ data }) => data);
+          const available = new Set([...(inline ?? []), ...loaded.map(({ id }) => id)]);
           const unsupported = [...new Set(referenceIds(content))]
             .filter((id) => !available.has(id) && (inline !== undefined || catalog.has(id)));
           if (unsupported.length) {
@@ -216,8 +218,11 @@ export async function createHarness({ root = process.cwd(), provider, tools = {}
               + unsupported.map((id) => '#' + id).join('、'));
           }
           const draft = content.replace(strategyMarker, '').trim();
-          const document = '<!-- kestrelframe-journal:' + revision + ' -->\n'
-            + (hasLimits ? withProposalBudget(draft, budget, limits) : draft) + '\n';
+          const prepared = hasLimits ? withProposalBudget(draft, budget, limits, usesCurrentPlanContract) : draft;
+          if (usesCurrentPlanContract) {
+            checkParticipantLabels(prepared, [...(originalRecords(turn.messages[0].content, revision) ?? []), ...loaded]);
+          }
+          const document = '<!-- kestrelframe-journal:' + revision + ' -->\n' + prepared + '\n';
           const proposal = await workspace.propose(path, document);
           if (Number(strategyMarker.exec(proposal.before || '')?.[1]) > revision) {
             throw new Error('已有基于更新记录的规划，请刷新后重新生成。');
@@ -296,12 +301,13 @@ export async function createHarness({ root = process.cwd(), provider, tools = {}
     }
   }
 
-  async function startTurn(session, prompt, { label, strategyRevision, evidenceIds, inlineEvidenceIds, limits, confirmedLimits } = {}) {
+  async function startTurn(session, prompt, { label, strategyRevision, planContract, evidenceIds, inlineEvidenceIds, limits, confirmedLimits } = {}) {
     if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 16_000) throw new Error('任务需为 1–16000 字符的文本。');
     session.turns.push({
       ...(label && { label }),
       ...(strategyRevision && {
         strategyRevision, inlineEvidenceIds: inlineEvidenceIds ?? originalRecordIds(prompt, strategyRevision) ?? [],
+        ...(planContract === 2 && { planContract }),
         ...(limits !== undefined && { limits: parseBudget(limits) }),
         ...(confirmedLimits !== undefined && { confirmedLimits: parseBudget(confirmedLimits) }),
       }),

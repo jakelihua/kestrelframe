@@ -9,6 +9,10 @@ import { createSideHustle, strategyPath } from '../src/side-hustle.js';
 import { experimentSummary } from '../web/strategy.js';
 
 const plan = '## 7 天验证\n第一步：花 30 分钟整理问卷。\n观察信号：看是否有人提交。';
+const itemized = { steps: [
+  { action: '整理问卷', weeklyMinutes: 30, cashCents: 0 },
+  { action: '收集提交结果', weeklyMinutes: 10, cashCents: 0 },
+] };
 
 test('明确的零预算、人民币小数与每周时间都能从档案读取', () => {
   const text = (value) => ({ text: value });
@@ -68,11 +72,11 @@ test('预算在检查点后续跑时仍生效，审批拒绝使用已经改掉�
       },
     }],
   });
-  const proposed = { weeklyMinutes: 30, cashCents: 0 };
+  const proposed = itemized;
   const first = await createHarness({ root, provider: {
     async complete({ messages, tools }) {
       const schema = tools.find(({ function: fn }) => fn.name === 'propose_file').function.parameters;
-      assert.deepEqual(schema.properties.budget.required, ['weeklyMinutes', 'cashCents']);
+      assert.deepEqual(schema.properties.budget.properties.steps.items.required, ['action', 'weeklyMinutes', 'cashCents']);
       if (messages.at(-1).role === 'user') return propose('bad', plan + '\n预算信息未提供。', proposed);
       assert.match(JSON.parse(messages.at(-1).content).error, /正文称现金预算未知/);
       throw new Error('测试中断');
@@ -81,6 +85,7 @@ test('预算在检查点后续跑时仍生效，审批拒绝使用已经改掉�
   const paused = await first.run(prompt, options);
   assert.equal(paused.status, 'model_error');
   assert.deepEqual(paused.turns[0].limits, options.limits);
+  assert.equal(paused.turns[0].planContract, 2);
   const resumed = await createHarness({ root, provider: {
     async complete({ messages }) {
       const last = messages.at(-1);
@@ -96,10 +101,49 @@ test('预算在检查点后续跑时仍生效，审批拒绝使用已经改掉�
   const draft = await resumed.resume(paused.id);
   assert.equal(draft.status, 'waiting_approval');
   assert.match(draft.pending.after, /计划现金预算 0 元/);
+  assert.deepEqual(experimentSummary(draft.pending.after).investment.split('\n'), [
+    '整理问卷 · 每周时间 30 分钟 · 现金预算 0 元', '收集提交结果 · 每周时间 10 分钟 · 现金预算 0 元',
+  ]);
   await journal.setLimits({ cashCents: 0, weeklyMinutes: 15 });
   const stale = await resumed.decide(draft.id, draft.pending.id, 'approve');
   assert.equal(stale.events.find(({ type }) => type === 'approval.resolved').ok, false);
   await assert.rejects(readFile(join(root, strategyPath)), { code: 'ENOENT' });
   const updated = await journal.prompt();
   assert.deepEqual(updated.limits, { weeklyMinutes: 15, cashCents: 0 });
+});
+
+test('按动作生成明细，分段投入相加后核对上限及正文', () => {
+  const caps = { weeklyMinutes: 50, cashCents: 0 };
+  const valid = withProposalBudget(plan, itemized, caps, true);
+  assert.match(experimentSummary(valid).budget, /计划每周时间 40 分钟.*上限 每周时间 50 分钟.*计划现金预算 0 元/);
+  assert.match(experimentSummary(valid).action, /30 分钟整理问卷/);
+  assert.throws(() => withProposalBudget(plan, itemized, { ...caps, weeklyMinutes: 35 }, true), /超过上限/);
+  assert.throws(() => withProposalBudget(plan, { weeklyMinutes: 30, cashCents: 0 }, caps, true), /budget\.steps/);
+  assert.throws(() => withProposalBudget(plan, { steps: [{ action: '整理问卷', weeklyMinutes: 30 }] }, caps, true), /投入维度/);
+  assert.throws(() => withProposalBudget(plan, { steps: [{ action: '用10元购买材料', weeklyMinutes: 30, cashCents: 0 }] }, caps, true), /累计投入超过/);
+  assert.throws(() => withProposalBudget(plan + '\n投入明细：猜测数据。', itemized, caps, true), /省略正文/);
+  assert.throws(() => withProposalBudget(plan + '\n- **时间与成本：**预计总用时 50 分钟。', itemized, caps, true), /省略正文/);
+  const cashOnly = withProposalBudget('## 7 天验证\n第一步：发送已有指南。', { steps: [{ action: '发送已有指南', cashCents: 0 }] }, { cashCents: 0 }, true);
+  assert.equal(experimentSummary(cashOnly).investment, '发送已有指南 · 现金预算 0 元');
+});
+
+test('旧规划检查点仍接受当时的预算总额格式', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'kestrelframe-legacy-budget-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const interrupted = await createHarness({ root, provider: { async complete() { throw new Error('测试中断'); } } });
+  const paused = await interrupted.run('旧版的规划输入', { strategyRevision: 1, limits: { weeklyMinutes: 60 } });
+  assert.equal(paused.status, 'model_error');
+  const harness = await createHarness({ root, provider: {
+    async complete({ tools }) {
+      const schema = tools.find(({ function: fn }) => fn.name === 'propose_file').function.parameters;
+      assert.deepEqual(schema.properties.budget.required, ['weeklyMinutes']);
+      return { role: 'assistant', content: null, tool_calls: [{ id: 'legacy', type: 'function', function: {
+        name: 'propose_file', arguments: JSON.stringify({ path: strategyPath, content: plan, budget: { weeklyMinutes: 30 } }),
+      } }] };
+    },
+  } });
+  const draft = await harness.resume(paused.id);
+  assert.equal(draft.status, 'waiting_approval', draft.error);
+  assert.match(experimentSummary(draft.pending.after).budget, /30 分钟/);
+  assert.equal(experimentSummary(draft.pending.after).investment, undefined);
 });

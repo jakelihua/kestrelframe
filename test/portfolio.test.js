@@ -420,6 +420,44 @@ test('只使用直接提供的记录，旧检查点从原提示词恢复内嵌�
   }
 });
 
+test('规划不会把未参与测试的同行改称陌生同行，也不会把别条记录当作关系证据', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'kestrelframe-participants-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const dossier = await createSideHustle(root);
+  await dossier.add({ type: 'experience', text: '有一位同行按指南完成了配置。本周想请另一位未参与过测试的同行独立配置。' });
+  await dossier.add({ type: 'experience', text: '另一个项目里，我在活动上见过一位陌生客户。' });
+  const proposal = (id, content) => ({
+    role: 'assistant', content: null, tool_calls: [{
+      id, type: 'function', function: {
+        name: 'propose_file', arguments: JSON.stringify({ path: 'side-hustle-strategy.md', content }),
+      },
+    }],
+  });
+  const harness = await createHarness({ root, provider: {
+    async complete({ messages }) {
+      const last = messages.at(-1);
+      if (last.role === 'user') return proposal('wrong-relationship', '## 优势画像\n一位陌生同行完成了配置。#1');
+      if (last.tool_call_id === 'wrong-relationship') {
+        assert.match(JSON.parse(last.content).error, /档案未确认「陌生同行」/);
+        return proposal('wrong-action', '## 7 天验证\n行动标题：向熟人发指南。\n依据 #1。');
+      }
+      if (last.tool_call_id === 'wrong-action') {
+        assert.match(JSON.parse(last.content).error, /档案未确认「熟人」/);
+        return proposal('corrected', '## 优势画像\n一位同行完成了配置。#1\n另一个项目曾接触一位陌生客户。#2\n'
+          + '## 7 天验证\n第一步：请未参与过测试的同行试用。\n## 30 天路线\n第 2 周：若需扩样，可招募陌生同行。');
+      }
+      return { role: 'assistant', content: '已采用。' };
+    },
+  } });
+  const { prompt, ...options } = await dossier.prompt();
+  const draft = await harness.run(prompt, options);
+  assert.equal(draft.status, 'waiting_approval', draft.error);
+  assert.equal((await dossier.inspect()).strategy, null);
+  const approved = await harness.decide(draft.id, draft.pending.id, 'approve');
+  assert.equal(approved.status, 'completed', approved.error);
+  assert.match((await dossier.inspect()).strategy.content, /第一步：请未参与过测试的同行试用/);
+});
+
 test('长档案续跑后只允许引用直接提供和已读取原文的记录', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'kestrelframe-evidence-read-'));
   t.after(() => rm(root, { recursive: true, force: true }));

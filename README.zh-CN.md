@@ -108,7 +108,9 @@ node src/invite.js reset alex --accounts "$HOME/.kestrelframe/server"
 
 运行 `node experiments/check-context.js` 可复现表中的离线体积检查，使用模拟模型接口和数据。运行 `node --test` 可验证恢复和引用约束。上表按 JavaScript 字符串长度计。「执行详情」会显示服务商返回的输入、输出与缓存 Token，并将计数保存在会话里。按需读取会增加工具往返，整条任务的 Token、延迟和回答质量需要按任务一起比较。[复现脚本](experiments/check-context.js) · [DeepSeek 上下文缓存说明](https://api-docs.deepseek.com/guides/kv_cache/)
 
-**校验本周投入。** 上限已知时，助手以结构化的分钟数和现金分提交预估投入。Harness 检查总额以及正文中常见写法的明确投入，再生成审批页显示的预算。修改已保存的上限后，需要重新生成待审草案。预算估计和隐性成本仍由用户审核。[预算回归测试](test/budget.test.js)
+**校验本周投入。** 上限已知时，助手按动作估算分钟数和现金投入。Harness 计算并校验总额，审批页和获批路线都能查看明细。修改已保存的上限后，需要重新生成待审草案。预算估计和隐性成本仍由用户审核。[预算回归测试](test/budget.test.js)
+
+**保留档案里的称呼。** 助手按原文描述人物。草案中常见的「熟人」或「陌生同行」等称呼会和本轮可用原文核对。关系不明确时保留「同行」「参与者」等原始称呼。[证据回归测试](test/portfolio.test.js)
 
 ## 研究依据与产品实验
 

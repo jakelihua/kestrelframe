@@ -38,6 +38,7 @@ export function experimentSummary(content) {
   const labels = {
     title: /^(?:(?:本周|核心)?实验(?:目标|问题|假设)?|只验一件事|只验证一件事|唯一假设|要验证的假设|证伪的假设|要证伪的核心假设)$/,
     budget: /^(?:时间与成本|时间预算|工时预算|工时|总工时|总时间|(?:最大)?可承受(?:投入|损失)?|预算|上限|时间)(?:\s*[（(][^)）]*[)）])?$/,
+    investment: /^投入明细$/,
     action: /^(?:先做什么|下一步|第一步|第一件事|立即触发(?:的动作)?|触发点(?:与动作)?)(?:\s*[（(][^)）]*[)）])?$/,
     actionTitle: /^行动标题$/,
     deliverable: /^(?:动作|交付物|实验单)(?:\s*[（(][^)）]*[)）])?$/,
@@ -62,6 +63,10 @@ export function experimentSummary(content) {
   for (const line of proseLines(experiment.text)) {
     const clean = line.trim().replace(/^#{3,6}\s+|^[-*+]\s+|^\d+[.)、]\s*/, '').replace(/\*\*/g, '').trim();
     if (!clean) continue;
+    if (field === 'investment' && /^\s*-\s+.+ · /.test(line)) {
+      lines.push(clean);
+      continue;
+    }
     const pair = /^([^：:]{1,31})[：:]\s*(.*)$/.exec(clean);
     const key = Object.keys(labels).find((name) => labels[name].test(pair?.[1].trim() || clean));
     if (key) {
